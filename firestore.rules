@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Profile doc: owner only.
+    match /users/{uid} {
+      allow read, create, update, delete: if isOwner(uid);
+
+      // Meal logs can be corrected in place or moved between days. Only the fields a person can
+      // legitimately correct may change; provenance (dishId, photoURL, source, createdAt) stays put.
+      match /mealLogs/{logId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && request.resource.data.kcal is number
+          && request.resource.data.kcal >= 0
+          && request.resource.data.kcal < 10000
+          && request.resource.data.date is string;
+        allow update: if isOwner(uid)
+          && request.resource.data.kcal is number
+          && request.resource.data.kcal >= 0
+          && request.resource.data.kcal < 10000
+          && request.resource.data.date is string
+          && request.resource.data.title is string
+          && request.resource.data.protein is number
+          && request.resource.data.carbs is number
+          && request.resource.data.fat is number
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(["title", "kcal", "protein", "carbs", "fat", "slot", "date", "servings"]);
+      }
+
+      // Tap logs carry just the day and a glass size; bound both so junk never lands.
+      // The app clamps its own input to 10000 ml a log; 20000 keeps drift from bricking writes.
+      match /water/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && request.resource.data.ml is number
+          && request.resource.data.ml > 0
+          && request.resource.data.ml <= 20000
+          && request.resource.data.date is string;
+      }
+
+      // Doc id is the date, so weighing in twice replaces the entry.
+      match /weights/{id} {
+        allow read, create, update, delete: if isOwner(uid);
+      }
+
+      // Nights slept: one document holding the account's nights by date.
+      match /sleep/{id} {
+        allow read, create, update, delete: if isOwner(uid);
+      }
+
+      match /plans/{id} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    // Shared dish catalog: readable once signed in, never written by clients.
+    match /dishes/{dishId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+  }
+}

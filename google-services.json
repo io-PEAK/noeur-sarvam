@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "574986223456",
+    "project_id": "noeur-55363",
+    "storage_bucket": "noeur-55363.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:574986223456:android:7364856d642e1735ab6805",
+        "android_client_info": {
+          "package_name": "com.noeur.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "574986223456-e2oqfkdj7lck2a4n0mg2as56hmkfb6u6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.noeur.app",
+            "certificate_hash": "795fb43b696c47aa57066696d36e847e91bd1d86"
+          }
+        },
+        {
+          "client_id": "574986223456-qbk2t816mqpaufdf1o8bbq1e1jragd85.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBuGc5E2UyONylijpHNeLO3ZQXEBj7bf_s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "574986223456-qbk2t816mqpaufdf1o8bbq1e1jragd85.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
