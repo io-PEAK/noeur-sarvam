@@ -1,0 +1,14 @@
+<svg width="80" height="80" viewBox="0.5 0.75 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Apricot">
+<g id="Group">
+<g id="Vector">
+<path d="M34 29C33.3334 23 34.6667 17.6667 38 13ZM38 24C42.6667 15.3333 49.3334 12.3333 58 15C54 21.6667 47.3334 24.6667 38 24Z" fill="#75AA55"/>
+<path d="M34 29C33.3334 23 34.6667 17.6667 38 13M38 24C42.6667 15.3333 49.3334 12.3333 58 15C54 21.6667 47.3334 24.6667 38 24Z" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke="#22272D"/>
+</g>
+</g>
+<path id="Vector_2" d="M30 62C40.4934 62 49 53.9411 49 44C49 34.0589 40.4934 26 30 26C19.5066 26 11 34.0589 11 44C11 53.9411 19.5066 62 30 62Z" fill="#F28B40" stroke-width="3.5" stroke="#22272D"/>
+<path id="Vector_3" d="M51 68C61.4934 68 70 60.3888 70 51C70 41.6112 61.4934 34 51 34C40.5066 34 32 41.6112 32 51C32 60.3888 40.5066 68 51 68Z" fill="#F2AB72" stroke-width="3.5" stroke="#22272D"/>
+<path id="Vector_4" d="M51 58C55.4183 58 59 54.866 59 51C59 47.134 55.4183 44 51 44C46.5817 44 43 47.134 43 51C43 54.866 46.5817 58 51 58Z" fill="#DF7338" stroke-width="2.5" stroke="#22272D"/>
+<path id="Vector_5" d="M20 37C22 33.6667 24.3333 32 27 32M47 49L53 54" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#22272D"/>
+</g>
+</svg>

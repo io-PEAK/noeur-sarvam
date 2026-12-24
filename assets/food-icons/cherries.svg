@@ -1,0 +1,11 @@
+<svg width="80" height="80" viewBox="0 -0.75 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Cherries">
+<g id="Vector">
+<path d="M26 46C28 32.6667 33.6667 23 43 17C49.6667 25.6667 54 36 56 48M43 17C41.6667 13.6667 38.3333 11.3333 33 10ZM42 20C48 11.3333 55.3333 9 64 13C60 19 52.6667 21.3333 42 20Z" fill="#75AA55"/>
+<path d="M26 46C28 32.6667 33.6667 23 43 17M43 17C49.6667 25.6667 54 36 56 48M43 17C41.6667 13.6667 38.3333 11.3333 33 10M42 20C48 11.3333 55.3333 9 64 13C60 19 52.6667 21.3333 42 20Z" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke="#22272D"/>
+</g>
+<path id="Vector_2" d="M25 66C32.1797 66 38 60.1797 38 53C38 45.8203 32.1797 40 25 40C17.8203 40 12 45.8203 12 53C12 60.1797 17.8203 66 25 66Z" fill="#B83A45" stroke-width="3.5" stroke="#22272D"/>
+<path id="Vector_3" d="M55 68C62.1797 68 68 62.1797 68 55C68 47.8203 62.1797 42 55 42C47.8203 42 42 47.8203 42 55C42 62.1797 47.8203 68 55 68Z" fill="#B83A45" stroke-width="3.5" stroke="#22272D"/>
+<path id="Vector_4" d="M20 51C20 47.6667 21.3333 45.6667 24 45M50 53C50 49.6667 51.3333 47.6667 54 47" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#22272D"/>
+</g>
+</svg>

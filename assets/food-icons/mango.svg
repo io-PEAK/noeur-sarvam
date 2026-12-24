@@ -1,0 +1,13 @@
+<svg width="80" height="80" viewBox="0.5 1 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Mango">
+<g id="Group">
+<g id="Vector">
+<path d="M39 29C38.3334 23 39.6667 17.6667 43 13ZM43 24C47.6667 15.3333 54.3334 12.3333 63 15C59 21.6667 52.3334 24.6667 43 24Z" fill="#75AA55"/>
+<path d="M39 29C38.3334 23 39.6667 17.6667 43 13M43 24C47.6667 15.3333 54.3334 12.3333 63 15C59 21.6667 52.3334 24.6667 43 24Z" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke="#22272D"/>
+</g>
+</g>
+<path id="Vector_2" d="M14 53C12 46.3333 14.6667 38.6667 22 30C28.6667 22.6667 36.3334 20.6667 45 24C58.3334 26.6667 65.3334 32.3333 66 41C67.3334 51 61.6667 58.3333 49 63C31.6667 71.6667 20 68.3333 14 53Z" fill="#F28B40" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" stroke="#22272D"/>
+<path id="Vector_3" d="M33 51C39 41.6667 49 37.3333 63 38C67 39.3333 68.6667 41.6667 68 45C62 57 51.6667 65 37 69L33 51Z" fill="#EAA844" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke="#22272D"/>
+<path id="Vector_4" d="M43 47L51 62M50 43L60 56M41 58L67 43" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#22272D"/>
+</g>
+</svg>

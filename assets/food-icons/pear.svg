@@ -1,0 +1,12 @@
+<svg width="80" height="80" viewBox="-2 4 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Pear">
+<g id="Group">
+<g id="Vector">
+<path d="M34 31C33.3334 25 34.6667 19.6667 38 15ZM38 26C42.6667 17.3333 49.3334 14.3333 58 17C54 23.6667 47.3334 26.6667 38 26Z" fill="#458057"/>
+<path d="M34 31C33.3334 25 34.6667 19.6667 38 15M38 26C42.6667 17.3333 49.3334 14.3333 58 17C54 23.6667 47.3334 26.6667 38 26Z" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke="#22272D"/>
+</g>
+</g>
+<path id="Vector_2" d="M28 35C30 25.6667 34 21 40 21C45.3333 21 49 25.6667 51 35C52.3333 39 55.6666 43 61 47C67.6666 58.3333 64.3333 66 51 70C36.3333 74.6667 24.6666 72.6667 16 64C9.99997 58 10.3333 51.3333 17 44L28 35Z" fill="#B9CE64" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" stroke="#22272D"/>
+<path id="Vector_3" d="M21 54C22.3333 49.3333 24.6667 46.3333 28 45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#22272D"/>
+</g>
+</svg>

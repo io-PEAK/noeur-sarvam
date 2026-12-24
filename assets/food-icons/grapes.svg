@@ -1,0 +1,15 @@
+<svg width="80" height="80" viewBox="1.5 2 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Grapes">
+<g id="Vector">
+<path d="M39 28C41.6667 22.6667 41.6667 17.6667 39 13ZM42 22C48 14.6667 54.6667 12.6667 62 16C58.6667 22 52 24 42 22Z" fill="#75AA55"/>
+<path d="M39 28C41.6667 22.6667 41.6667 17.6667 39 13M42 22C48 14.6667 54.6667 12.6667 62 16C58.6667 22 52 24 42 22Z" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#22272D"/>
+</g>
+<path id="Vector_2" d="M26 42C31.5228 42 36 37.9706 36 33C36 28.0294 31.5228 24 26 24C20.4772 24 16 28.0294 16 33C16 37.9706 20.4772 42 26 42Z" fill="#60446F" stroke-width="3.5" stroke="#22272D"/>
+<path id="Vector_3" d="M43 39C48.5228 39 53 34.9706 53 30C53 25.0294 48.5228 21 43 21C37.4772 21 33 25.0294 33 30C33 34.9706 37.4772 39 43 39Z" fill="#8664A2" stroke-width="3.5" stroke="#22272D"/>
+<path id="Vector_4" d="M57 46C62.5228 46 67 41.9706 67 37C67 32.0294 62.5228 28 57 28C51.4772 28 47 32.0294 47 37C47 41.9706 51.4772 46 57 46Z" fill="#8664A2" stroke-width="3.5" stroke="#22272D"/>
+<path id="Vector_5" d="M30 58C35.5228 58 40 53.9706 40 49C40 44.0294 35.5228 40 30 40C24.4772 40 20 44.0294 20 49C20 53.9706 24.4772 58 30 58Z" fill="#60446F" stroke-width="3.5" stroke="#22272D"/>
+<path id="Vector_6" d="M47 57C52.5228 57 57 52.9706 57 48C57 43.0294 52.5228 39 47 39C41.4772 39 37 43.0294 37 48C37 52.9706 41.4772 57 47 57Z" fill="#60446F" stroke-width="3.5" stroke="#22272D"/>
+<path id="Vector_7" d="M39 71C44.5228 71 49 66.9706 49 62C49 57.0294 44.5228 53 39 53C33.4772 53 29 57.0294 29 62C29 66.9706 33.4772 71 39 71Z" fill="#8664A2" stroke-width="3.5" stroke="#22272D"/>
+<path id="Vector_8" d="M35 61L37 58M24 47L26 44M51 34L53 32" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+</g>
+</svg>

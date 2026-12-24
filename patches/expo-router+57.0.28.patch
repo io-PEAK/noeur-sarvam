@@ -1,0 +1,53 @@
+diff --git a/node_modules/expo-router/build/fork/useLinking.native.js b/node_modules/expo-router/build/fork/useLinking.native.js
+index c080a58..e705ad0 100644
+--- a/node_modules/expo-router/build/fork/useLinking.native.js
++++ b/node_modules/expo-router/build/fork/useLinking.native.js
+@@ -91,6 +91,14 @@ function useLinking(ref, { enabled = true, prefixes, filter, config, getInitialU
+     // We store these options in ref to avoid re-creating getInitialState and re-subscribing listeners
+     // This lets user avoid wrapping the items in `React.useCallback` or `React.useMemo`
+     // Not re-creating `getInitialState` is important coz it makes it easier for the user to use in an effect
++    /** Android resolves Linking.getInitialURL() as a Promise that can settle before this render
++     *  commits; reporting the link from the .then continuation would dispatch into a fiber React
++     *  has not mounted yet ("side-effect in your render function"). The unhandled path is held in
++     *  a ref and flushed on mount, where the container's own state exists to receive it. Warm-up
++     *  states settle: undefined before the mount effect has run, null once mounted, and the
++     *  unhandled path itself in between. */
++    const onUnhandledLinkingRef = (0, react_1.useRef)(onUnhandledLinking);
++    const pendingLinkRef = (0, react_1.useRef)(undefined);
+     const enabledRef = (0, react_1.useRef)(enabled);
+     const prefixesRef = (0, react_1.useRef)(prefixes);
+     const filterRef = (0, react_1.useRef)(filter);
+@@ -106,7 +114,13 @@ function useLinking(ref, { enabled = true, prefixes, filter, config, getInitialU
+         getInitialURLRef.current = getInitialURL;
+         getStateFromPathRef.current = getStateFromPath;
+         getActionFromStateRef.current = getActionFromState;
++        onUnhandledLinkingRef.current = onUnhandledLinking;
+     });
++    (0, react_1.useEffect)(() => {
++        const buffered = pendingLinkRef.current;
++        pendingLinkRef.current = null;
++        if (buffered != null) onUnhandledLinkingRef.current(buffered);
++    }, []);
+     const getStateFromURL = (0, react_1.useCallback)((url) => {
+         if (!url || (filterRef.current && !filterRef.current(url))) {
+             return undefined;
+@@ -123,8 +137,17 @@ function useLinking(ref, { enabled = true, prefixes, filter, config, getInitialU
+                     return url.then((url) => {
+                         const state = getStateFromURL(url);
+                         if (typeof url === 'string') {
+-                            // If the link were handled, it gets cleared in NavigationContainer
+-                            onUnhandledLinking((0, extractPathFromURL_1.extractExpoPathFromURL)(prefixes, url));
++                            // If the link were handled, it gets cleared in NavigationContainer.
++                            // The Promise can settle before this render commits, so the unhandled
++                            // path rides the ref out of the render phase: flush on mount if the
++                            // container is not there yet, hand it over directly once it is.
++                            const path = (0, extractPathFromURL_1.extractExpoPathFromURL)(prefixes, url);
++                            if (pendingLinkRef.current === null) {
++                                onUnhandledLinkingRef.current(path);
++                            }
++                            else {
++                                pendingLinkRef.current = path;
++                            }
+                         }
+                         return state;
+                     });

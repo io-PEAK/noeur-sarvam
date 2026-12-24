@@ -1,0 +1,7 @@
+<svg width="80" height="80" viewBox="2 -2 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Breakfast icon">
+<path id="Steam" d="M27 19C27 16 28 14 30 12M37 18C37 14 39 11 41 9M47 19C47 16 48 14 49 13" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" stroke="#929BA2"/>
+<path id="Handle" d="M55 34H65C70 34 72.5 36.2 72.5 40.4C72.5 47.2 67 52 59.8 52H55" fill="#FFF4DD" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" stroke="#22272D"/>
+<path id="Cup" d="M16 28H57C59.5 28 61 29.7 61 32.6V39C61 53 53 64.3 44 67H29C19 64.5 11.6 53 11.6 39V32.2C11.6 29.8 13 28 16 28Z" fill="#F9CD59" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" stroke="#22272D"/>
+</g>
+</svg>
