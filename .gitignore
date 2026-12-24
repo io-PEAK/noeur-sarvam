@@ -1,0 +1,89 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Exclusions after review
+# Local app QA captures and recordings — kept on disk, not in the repo
+/screenshots/
+web/hero-recording.webm
+web/hero-recording.tmp/
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# IDE & agents (personal, never committed)
+.vscode/
+.claude/
+
+# Firebase local alias (machine-specific)
+.firebaserc
+
+# local env files
+.env
+.env*.local
+!.env.example
+# Wrangler local secrets (Groq, Sarvam, Resend, Firebase service account)
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+# Firebase / GCP service account exports (paste into FIREBASE_SERVICE_ACCOUNT instead)
+**/service-account*.json
+**/*-service-account*.json
+**/firebase-adminsdk*.json
+credentials.json
+**/google-credentials.json
+
+# typescript
+*.tsbuildinfo
+
+example
+
+# generated native folders
+/ios
+/android
+
+# Local Expo module build output (generated, never committed)
+modules/*/android/build/
+modules/*/android/.gradle/
+modules/*/ios/build/
+
+# IDE (Android Studio)
+.idea/
+
+# Design-taste working files (skill output, not source)
+.taste-skill/
+
+# Firestore backups (local copies of user data, never in git)
+/backups/
+
+# Astro web/ tooling
+.astro/
+
+# Hackathon repo carries no markdown except the root README.
+*.md
+!README.md

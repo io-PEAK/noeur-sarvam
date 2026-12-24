@@ -1,0 +1,51 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "distribution": "internal",
+      "channel": "preview",
+      "env": {
+        "NODE_ENV": "production",
+        "EXPO_PUBLIC_PROXY_URL": "https://noeur-ai.noeur.workers.dev",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://a776e8cf0f5938d40c71f258c9c0c7db@o4512301065830400.ingest.de.sentry.io/4512301077299280",
+        "EXPO_PUBLIC_SENTRY_ENV": "preview",
+        "SENTRY_ORG": "noeur",
+        "SENTRY_PROJECT": "noeur",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production": {
+      "channel": "production",
+      "autoIncrement": true,
+      "env": {
+        "NODE_ENV": "production",
+        "EXPO_PUBLIC_PROXY_URL": "https://noeur-ai.noeur.workers.dev",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://a776e8cf0f5938d40c71f258c9c0c7db@o4512301065830400.ingest.de.sentry.io/4512301077299280",
+        "EXPO_PUBLIC_SENTRY_ENV": "production",
+        "SENTRY_ORG": "noeur",
+        "SENTRY_PROJECT": "noeur"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "development-simulator": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "ios": {
+        "simulator": true
+      },
+      "environment": "development"
+    }
+  }
+}

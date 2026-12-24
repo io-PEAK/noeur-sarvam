@@ -1,0 +1,209 @@
+{
+  "expo": {
+    "name": "Noeur",
+    "slug": "noeur",
+    "version": "1.2.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "orientation": "portrait",
+    "icon": "./assets/icon/blue/icon.png",
+    "scheme": "noeur",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#F3F1E8",
+    "ios": {
+      "icon": {
+        "light": "./assets/images/icon.png",
+        "dark": "./assets/images/icon-dark.png"
+      },
+      "bundleIdentifier": "com.noeur.app",
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon/blue/adaptive-foreground.png",
+        "backgroundImage": "./assets/icon/blue/adaptive-background.png",
+        "monochromeImage": "./assets/icon/shared/adaptive-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "softwareKeyboardLayoutMode": "resize",
+      "allowBackup": false,
+      "package": "com.noeur.app",
+      "googleServicesFile": "./google-services.json",
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.ACTIVITY_RECOGNITION",
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_DISTANCE",
+        "android.permission.health.READ_ACTIVE_CALORIES_BURNED"
+      ]
+    },
+    "web": {
+      "output": "static"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Noeur uses your microphone to turn spoken food logs into text.",
+          "recordAudioAndroid": true,
+          "enableBackgroundRecording": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Noeur uses the camera to photograph your meals and scan food barcodes."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Noeur uses your photos to estimate meal calories and read barcodes.",
+          "cameraPermission": "Noeur uses the camera to photograph meals and nutrition labels."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon/shared/notification-icon.png",
+          "color": "#3B7BEB"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F3F1E8",
+          "image": "./assets/images/splash-icon.png",
+          "dark": {
+            "backgroundColor": "#10120C",
+            "image": "./assets/images/splash-icon-dark.png"
+          },
+          "imageWidth": 200
+        }
+      ],
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth",
+      "@react-native-google-signin/google-signin",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Noeur uses your photos to estimate calories in a meal picture.",
+          "savePhotosPermission": "Noeur saves a photo to your library when you tap Save.",
+          "isAccessMediaLocationEnabled": false,
+          "granularPermissions": [
+            "photo"
+          ]
+        }
+      ],
+      "expo-asset",
+      [
+        "@sentry/react-native",
+        {
+          "organization": "noeur",
+          "project": "noeur"
+        }
+      ],
+      "expo-speech-recognition",
+      "expo-sharing",
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Charcoal",
+            "ios": "./assets/icon/charcoal/icon.png",
+            "android": {
+              "foregroundImage": "./assets/icon/charcoal/adaptive-foreground.png",
+              "backgroundImage": "./assets/icon/charcoal/adaptive-background.png",
+              "monochromeImage": "./assets/icon/shared/adaptive-monochrome.png",
+              "backgroundColor": "#232226"
+            }
+          },
+          {
+            "name": "SkyNight",
+            "ios": "./assets/icon/sky-night/icon.png",
+            "android": {
+              "foregroundImage": "./assets/icon/sky-night/adaptive-foreground.png",
+              "backgroundImage": "./assets/icon/sky-night/adaptive-background.png",
+              "monochromeImage": "./assets/icon/shared/adaptive-monochrome.png",
+              "backgroundColor": "#0E1630"
+            }
+          },
+          {
+            "name": "GlassLight",
+            "ios": "./assets/icon/glass-light/icon.png",
+            "android": {
+              "foregroundImage": "./assets/icon/glass-light/adaptive-foreground.png",
+              "backgroundImage": "./assets/icon/glass-light/adaptive-background.png",
+              "monochromeImage": "./assets/icon/shared/adaptive-monochrome.png",
+              "backgroundColor": "#B0BDCB"
+            }
+          },
+          {
+            "name": "GlassDark",
+            "ios": "./assets/icon/glass-dark/icon.png",
+            "android": {
+              "foregroundImage": "./assets/icon/glass-dark/adaptive-foreground.png",
+              "backgroundImage": "./assets/icon/glass-dark/adaptive-background.png",
+              "monochromeImage": "./assets/icon/shared/adaptive-monochrome.png",
+              "backgroundColor": "#2A303C"
+            }
+          }
+        ]
+      ],
+      "./plugins/with-splash-night-background.js",
+      "./plugins/with-crop-save-label.js",
+      "./plugins/with-health-connect.js",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      "react-native-health-connect"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "updates": {
+      "url": "https://u.expo.dev/475b075e-5511-46c3-96ba-a4aad2e245e1",
+      "checkAutomatically": "NEVER",
+      "fallbackToCacheTimeout": 0
+    },
+    "extra": {
+      "googleWebClientId": "574986223456-qbk2t816mqpaufdf1o8bbq1e1jragd85.apps.googleusercontent.com",
+      "whatsNew": {
+        "id": "1.2.0-release-1",
+        "version": "1.2.0",
+        "date": "11 November 2026",
+        "items": [
+          {
+            "icon": "refresh",
+            "title": "Updates, on your terms",
+            "body": "Check for an update, read what changed, then choose when to download it."
+          },
+          {
+            "icon": "settings",
+            "title": "Your email, confirmed",
+            "body": "Change your email with a verification link, and see how you sign in from Settings."
+          },
+          {
+            "icon": "bell",
+            "title": "Reminders that stay in sync",
+            "body": "Meal reminders follow the master switch and stop when you sign out."
+          }
+        ]
+      },
+      "router": {
+        "notFound": false
+      },
+      "eas": {
+        "projectId": "475b075e-5511-46c3-96ba-a4aad2e245e1"
+      }
+    }
+  }
+}
