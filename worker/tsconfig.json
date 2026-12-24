@@ -1,0 +1,1 @@
+{ "compilerOptions": { "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler", "strict": true, "lib": ["ES2022", "DOM"], "types": [], "skipLibCheck": true, "noEmit": true }, "include": ["src", "../src/lib/assistant-contract.ts", "../src/data/slots.ts"] }

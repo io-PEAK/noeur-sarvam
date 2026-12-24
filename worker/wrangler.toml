@@ -1,0 +1,34 @@
+name = "noeur-ai"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+# Free plan only. Photos and chats are never stored. One binding besides the models: USAGE,
+# the daily free meter, which keeps integer counts only, never message content.
+[ai]
+binding = "AI"
+
+# Counts for the daily allowance (takeDay in src/index.ts). Keys expire on their own just past
+# midnight UTC, so nothing accumulates and the namespace stays tiny.
+[[kv_namespaces]]
+binding = "USAGE"
+id = "be0faf9c0bf7474da0d4ca91a3530b64"
+
+[vars]
+FIREBASE_PROJECT_ID = "noeur-55363"
+GROQ_VISION_MODEL = "qwen/qwen3.8-27b"
+GROQ_TEXT_MODEL = "openai/gpt-oss-20b"
+CF_VISION_MODEL = "@cf/qwen/qwen3.8-27b"
+CF_TEXT_MODEL = "@cf/meta/llama-3.1-8b-instruct"
+# The daily free allowance per lane; change here + `npx wrangler deploy`, or edit the vars in
+# the dashboard (Cloudflare → Workers → noeur-ai → Settings → Variables) for an instant move.
+# A dashboard edit is temporary: the next deploy writes these values back. "0" closes the lane.
+DAY_LIMIT_ASSISTANT = "30"
+DAY_LIMIT_VOICE = "30"
+# One dictated phrase each; on-device languages never spend this lane.
+DAY_LIMIT_TRANSLATE = "80"
+# A label photo is one close-up; 15 a day keeps the free day bounded.
+DAY_LIMIT_LABEL = "15"
+# The v2 tool route is on by default; "off" is the kill switch.
+ASSISTANT_TOOLS = "on"
+# Set the secret with: npx wrangler secret put GROQ_API_KEY
+# Sarvam lanes read one more secret, set with: npx wrangler secret put SARVAM_API_KEY
