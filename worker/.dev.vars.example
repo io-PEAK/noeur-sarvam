@@ -1,0 +1,32 @@
+# Copy to `worker/.dev.vars` for `npx wrangler dev`. Gitignored — never commit real values.
+#
+# Production (deployed Worker): set the same names with secrets, not this file:
+#   cd worker
+#   npx wrangler secret put GROQ_API_KEY
+#   npx wrangler secret put SARVAM_API_KEY
+#   npx wrangler secret put FIREBASE_SERVICE_ACCOUNT   # optional; mail / admin flows
+#   npx wrangler secret put RESEND_API_KEY             # optional; outbound mail
+#
+# Sarvam hackathon key: https://indus.sarvam.ai/key-management
+
+# --- AI lanes (assistant, voice, vision fallback) ---
+GROQ_API_KEY=
+SARVAM_API_KEY=
+
+# --- Firebase Admin ---
+# Full service-account JSON on one line, or pretty JSON wrapped in single quotes.
+# Create in Firebase Console → Project settings → Service accounts.
+# Role: at least Firebase Authentication Admin for token/mail flows.
+FIREBASE_SERVICE_ACCOUNT=
+
+# --- Optional mail (password reset / action links) ---
+# Resend → API Keys → Create API Key → Sending access.
+RESEND_API_KEY=
+MAIL_FROM="Noeur <noeur@noeur.app>"
+MAIL_REPLY_TO="noeur.help@outlook.com"
+
+# Public base URL of this Worker (action links in email).
+PUBLIC_BASE_URL="https://noeur-ai.noeur.workers.dev"
+
+# Firebase Web API key (action page only; also in google-services.json).
+FIREBASE_API_KEY="AIzaSyBuGc5E2UyONylijpHNeLO3ZQXEBj7bf_s"
