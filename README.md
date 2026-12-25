@@ -22,3 +22,8 @@
   [![Expo Router](https://img.shields.io/badge/Expo_Router-000000?style=for-the-badge&logo=expo&logoColor=white)](https://docs.expo.dev/router/introduction/)
   ![Firebase](https://img.shields.io/badge/Firebase_Auth_%2B_Firestore-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)
   ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)
+  ![EAS Build](https://img.shields.io/badge/EAS_Build-4630EB?style=for-the-badge&logo=expo&logoColor=white)
+</div>
+
+---
+
