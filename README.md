@@ -79,3 +79,9 @@ The mic button remains dictation into the prompt for the normal send path.
 .
 ├── src/                   ← the app (Expo Router + TypeScript, strict)
 │   ├── app/               ← routes: Home, Analyze, Food, Plans, Settings
+│   ├── onboarding/        ← the first-run questions and the "Setting up" screen
+│   ├── auth/              ← get started, sign up, log in (Google + email)
+│   ├── components/        ← sheets, the chat, charts, rings, the brand mark
+│   ├── data/              ← plan, nutrition, sleep and chat contexts
+│   ├── lib/               ← pure logic: targets, plan parser, AI client, portions
+│   ├── theme/ constants/  ← design tokens and the theme provider
