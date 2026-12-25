@@ -27,3 +27,9 @@
 
 ---
 
+## Sarvam Year-End Hackathon build
+
+Track: **Hit the Gym** (fitness/health habit). The Sarvam layer lets a person log a
+meal by speaking in their own language and hear the assistant answer back in it:
+
+| Product | Model | Where it runs |
