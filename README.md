@@ -10,3 +10,9 @@
     and the plan you brought with you.
   </p>
 
+  <br />
+
+  <img src="web/play-assets/feature-graphic-1024x500.png" alt="Noeur — Indian food, counted honestly" width="720" />
+
+  <br />
+
