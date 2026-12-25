@@ -33,3 +33,9 @@ Track: **Hit the Gym** (fitness/health habit). The Sarvam layer lets a person lo
 meal by speaking in their own language and hear the assistant answer back in it:
 
 | Product | Model | Where it runs |
+| --- | --- | --- |
+| Saaras | `saaras:v4` (`mode=codemix`, dish `keyterms`) | Worker `/v1/voice/transcribe`, Groq fallback |
+| Bulbul | `bulbul:v4-flash` (per-language persona) | Worker `/v1/voice/speak`, listen button in chat |
+| Sarvam 105B | `sarvam-105b` via `/v2/chat/completions` | Worker text lane, ahead of Groq/Workers AI (photos stay on vision) |
+| Mayura | `mayura:v1` via `/translate` | Worker `/v1/translate` for ml/pa dictation, Groq fallback |
+
