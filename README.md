@@ -39,3 +39,9 @@ meal by speaking in their own language and hear the assistant answer back in it:
 | Sarvam 105B | `sarvam-105b` via `/v2/chat/completions` | Worker text lane, ahead of Groq/Workers AI (photos stay on vision) |
 | Mayura | `mayura:v1` via `/translate` | Worker `/v1/translate` for ml/pa dictation, Groq fallback |
 
+Setup: create a Sarvam key at indus.sarvam.ai/key-management, then
+`cd worker && npx wrangler secret put SARVAM_API_KEY && npx wrangler secret put GROQ_API_KEY && npx wrangler deploy`.
+Point the app at the deployed Worker with `EXPO_PUBLIC_PROXY_URL` in `.env`
+(see `.env.example`), then build/install as in Getting Started below.
+The key is a Worker secret only; it never ships in the app.
+
