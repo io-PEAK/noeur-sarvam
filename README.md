@@ -89,7 +89,7 @@ The mic button remains dictation into the prompt for the normal send path.
 │   ├── lib/               ← pure logic: targets, plan parser, AI client, portions
 │   ├── theme/ constants/  ← design tokens and the theme provider
 │   └── hooks/             ← keyboard height, colour scheme, display name
-├── worker/                ← Cloudflare Worker: the AI proxy (Groq + Workers AI)
+├── worker/                ← Cloudflare Worker: AI proxy (Sarvam + fallbacks)
 ├── web/                   ← the marketing site (Astro) and the /download gateway
 ├── scripts/               ← release tooling and the test suites
 ├── assets/                ← icons, illustrations, tab bar art
@@ -106,9 +106,9 @@ The mic button remains dictation into the prompt for the normal send path.
 <div align="center">
   <table>
     <tr>
-      <td width="33%"><img src="web/play-assets/shot-01-home-today.png" alt="Home — today's calories, macros, water, sleep and weight"/></td>
-      <td width="33%"><img src="web/play-assets/shot-02-food-logged.png" alt="Food — what you have logged today"/></td>
-      <td width="33%"><img src="web/play-assets/shot-05-plans-week.png" alt="Plans — the week you brought, and how much of it you followed"/></td>
+      <td width="33%"><img src="web/play-assets/shot-01-home-today.jpg" alt="Home — today's calories, macros, water, sleep and weight"/></td>
+      <td width="33%"><img src="web/play-assets/shot-02-food-logged.jpg" alt="Food — what you have logged today"/></td>
+      <td width="33%"><img src="web/play-assets/shot-05-plans-week.jpg" alt="Plans — the week you brought, and how much of it you followed"/></td>
     </tr>
     <tr>
       <td align="center"><b>Home</b> — the day at a glance</td>
@@ -116,14 +116,14 @@ The mic button remains dictation into the prompt for the normal send path.
       <td align="center"><b>Plans</b> — your week, and your adherence</td>
     </tr>
     <tr>
-      <td><img src="web/play-assets/shot-03-analyze-week.png" alt="Analyze — the week's energy"/></td>
-      <td><img src="web/play-assets/shot-04-analyze-macros.png" alt="Analyze — the macro split against the target"/></td>
-      <td><img src="web/play-assets/shot-06-home-detail.png" alt="Home — the workout and the week's rings"/></td>
+      <td><img src="web/play-assets/shot-03-analyze-week.jpg" alt="Analyze — the week's energy"/></td>
+      <td><img src="web/play-assets/shot-04-ask-noeur-chat.jpg" alt="Ask Noeur — chat assistant checking the week's plan"/></td>
+      <td><img src="web/play-assets/shot-06-ask-noeur-voice.jpg" alt="Ask Noeur — hands-free voice mode with Sarvam orb"/></td>
     </tr>
     <tr>
       <td align="center"><b>Analyze</b> — energy across the week</td>
-      <td align="center"><b>Analyze</b> — your split, against the target</td>
-      <td align="center"><b>Home</b> — the workout, the rings</td>
+      <td align="center"><b>Ask Noeur</b> — chat with your plan &amp; logs</td>
+      <td align="center"><b>Voice</b> — hands-free Sarvam orb</td>
     </tr>
   </table>
 </div>
@@ -302,7 +302,7 @@ footnote.
 <tr>
 <td><b>AI</b></td>
 <td>Client wrapper with a local fallback parser</td>
-<td>Groq (text + vision) · Workers AI fallback</td>
+<td>Sarvam (105B, Saaras, Bulbul, Prism, Vision, Mayura) · Token Factory · Groq · Workers AI fallbacks</td>
 <td>Cloudflare Workers proxy</td>
 </tr>
 <tr>
@@ -350,18 +350,26 @@ footnote.
 │                                       │  │                                  │
 │  /v1/assistant      (JSON)           │  │  Auth  ·  Firestore              │
 │  /v1/assistant/stream (SSE)          │  │  users/{uid}/                    │
-│  /v1/voice/transcribe                │  │    mealLogs · water · weights    │
-│  /v1/label            (photo)        │  │                                  │
-│                                       │  │    sleep · plans                 │
-│  verifies the RS256 ID token,        │  │  dishes/ (shared, read-only)    │
-│  caps the body size, validates the   │  └──────────────────────────────────┘
+│  /v2/assistant      (tool schema)    │  │    mealLogs · water · weights    │
+│  /v2/assistant/stream (SSE)          │  │    sleep · plans                 │
+│  /v1/voice/transcribe (Saaras)       │  │  dishes/ (shared, read-only)    │
+│  /v1/voice/speak      (Bulbul)       │  └──────────────────────────────────┘
+│  /v1/decisions        (Sarvam Prism) │
+│  /v1/document/extract (Document AI)  │
+│  /v1/translate        (Mayura)       │
+│  /v1/label            (photo)        │
+│                                       │
+│  verifies the RS256 ID token,        │
+│  caps the body size, validates the   │
 │  reply into a known shape            │
 └───────────────┬─────────────────────┘
                 ▼
-   ┌────────────────────────────┐
-   │  Groq (text · vision)      │
-   │  Workers AI (fallback)     │
-   └────────────────────────────┘
+   ┌──────────────────────────────────────────────────────────┐
+   │  SARVAM AI (primary)                                     │
+   │    Sarvam 105B (text) · Saaras v4 (STT) · Bulbul v4 (TTS)│
+   │    Sarvam Prism (decisions) · Document AI · Mayura (tr.) │
+   │  Fallbacks: Token Factory (Gemma 4) · Groq · Workers AI  │
+   └──────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -393,7 +401,7 @@ footnote.
   worker /v1/assistant/stream   (Bearer <Firebase ID token>)
         │  grounded in the day's real logs and the current plan
         ▼
-  Groq / Workers AI  ──▶  reply + at most one action
+  Sarvam 105B (fallbacks: Token Factory / Groq / Workers AI)  ──▶  reply + at most one action
         │
         ▼
   approval card in the app  ──tap "yes"──▶  the write happens (and only then)
@@ -470,7 +478,7 @@ src/
 ├── theme/ constants/             ← design tokens, the theme provider
 └── hooks/                        ← keyboard height, colour scheme, name
 
-worker/src/index.ts               ← the AI proxy (auth, Groq, Workers AI)
+worker/src/index.ts               ← the AI proxy (auth, Sarvam, fallbacks)
 scripts/tests/                    ← 27 test suites, run with `npm test`
 ```
 
