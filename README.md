@@ -45,3 +45,9 @@ Point the app at the deployed Worker with `EXPO_PUBLIC_PROXY_URL` in `.env`
 (see `.env.example`), then build/install as in Getting Started below.
 The key is a Worker secret only; it never ships in the app.
 
+Demo: the walkthrough video shows the same meal logged by voice in Hindi, Punjabi,
+and Tamil, with the reply logged as a proposal and then spoken back in that language.
+The blue waveform button on an empty prompt opens a hands-free voice conversation:
+the orb greets you by name, you speak, and it speaks the reply summary back.
+The mic button remains dictation into the prompt for the normal send path.
+
