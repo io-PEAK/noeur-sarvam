@@ -16,3 +16,9 @@
 
   <br />
 
+  [![Expo](https://img.shields.io/badge/Expo_SDK_57-000000?style=for-the-badge&logo=expo&logoColor=white)](https://docs.expo.dev)
+  [![React Native](https://img.shields.io/badge/React_Native_0.86-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://reactnative.dev)
+  [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+  [![Expo Router](https://img.shields.io/badge/Expo_Router-000000?style=for-the-badge&logo=expo&logoColor=white)](https://docs.expo.dev/router/introduction/)
+  ![Firebase](https://img.shields.io/badge/Firebase_Auth_%2B_Firestore-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)
+  ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)
