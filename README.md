@@ -65,3 +65,11 @@ The mic button remains dictation into the prompt for the normal send path.
 - [Data Model](#data-model)
 - [Data and Credits](#data-and-credits)
 - [API Reference](#api-reference)
+- [Getting Started](#getting-started)
+- [Testing](#testing)
+- [Deployment](#deployment)
+- [Security](#security)
+- [Notes and Limits](#notes-and-limits)
+
+---
+
