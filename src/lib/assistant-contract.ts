@@ -65,7 +65,12 @@ const VERBS = new Set<string>([
   "undo_last_meal",
 ]);
 
-const SLOT_SET = new Set<string>(SLOTS);
+/** Canonical slot for a model's case-insensitive slot word, or null when it is not one of the four. */
+function canonicalSlot(v: unknown): string | null {
+  const raw = text(v, 20);
+  if (!raw) return null;
+  return SLOTS.find((s) => s.toLowerCase() === raw.toLowerCase()) ?? null;
+}
 
 const PROFILE_FIELDS = new Set([
   "weightKg",
@@ -143,9 +148,9 @@ export function shapeAction(raw: unknown): AgentAction | null {
   if (typeof a.type !== "string" || !VERBS.has(a.type)) return null;
   switch (a.type as AgentAction["type"]) {
     case "log_meal": {
-      const slot = text(a.slot, 20);
+      const slot = canonicalSlot(a.slot);
       const mealText = text(a.text, 120);
-      if (!slot || !SLOT_SET.has(slot) || !mealText) return null;
+      if (!slot || !mealText) return null;
       const kcal = clampNum(a.kcal, 0, 5000);
       return { type: "log_meal", slot, text: mealText, kcal: kcal == null ? null : Math.round(kcal) };
     }
@@ -217,8 +222,7 @@ export function shapeAction(raw: unknown): AgentAction | null {
       if (!id) return null;
       const date = a.date == null ? null : dateKey(a.date);
       if (a.date != null && date == null) return null;
-      const rawSlot = text(a.slot, 20);
-      const slot = rawSlot && SLOT_SET.has(rawSlot) ? rawSlot : null;
+      const slot = a.slot == null ? null : canonicalSlot(a.slot);
       if (a.slot != null && slot == null) return null;
       if (!date && !slot) return null;
       return { type: "move_meal", id, date, slot };

@@ -378,7 +378,7 @@ function WalkGate({ status, onConnect }: { status: WalkStatus; onConnect: () => 
             accessibilityLabel={action}
             style={[styles.gateBtn, { backgroundColor: c.accent }]}
           >
-            <Text style={[styles.gateBtnText, { color: c.onAccent }]}>{action}</Text>
+            <Text style={[styles.gateBtnText, { color: c.glass ? c.onAccentBlue : c.onAccent }]}>{action}</Text>
           </GlassButton>
         ) : null}
       </View>

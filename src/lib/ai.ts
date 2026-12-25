@@ -603,6 +603,11 @@ export async function askAssistantStreamed(
   }
   const token = await getTokenWithin(TOKEN_WAIT_MS, args.getToken);
   if (!token) throw new AiError("Sign in to use the assistant.", "auth");
+  const plain = async () => {
+    const answer = await askAssistant(args);
+    args.onText?.(answer.reply);
+    return answer;
+  };
   // The first photo also rides the old field so a Worker deployed before multi-image still
   // answers with one photo instead of ignoring the attachment entirely.
   const body = JSON.stringify(assistantBody(args));
@@ -611,7 +616,7 @@ export async function askAssistantStreamed(
     authorization: `Bearer ${token}`,
   };
 
-  if (streamUnavailable) return askAssistant(args);
+  if (streamUnavailable) return plain();
 
   // The controller must exist before the request: aborting the reader alone never cancels the
   // underlying fetch, so the stop button would only stop updating the text, not the request.
@@ -629,7 +634,7 @@ export async function askAssistantStreamed(
     });
   } catch (e) {
     if ((e as Error)?.name === "AbortError") throw e;
-    return askAssistant(args);
+    return plain();
   }
   // Auth and rate-limit answers must not be retried on the plain route: surface them directly.
   if (res.status === 401) throw new AiError("Please sign in again.", "auth");
@@ -645,7 +650,7 @@ export async function askAssistantStreamed(
   // route is not probed again for the rest of the session.
   if (!res.ok || !res.body) {
     if (res.status === 404) streamUnavailable = true;
-    return askAssistant(args);
+    return plain();
   }
 
   const reader = res.body.getReader();
@@ -680,7 +685,7 @@ export async function askAssistantStreamed(
     }
   } catch (e) {
     if ((e as Error)?.name === "AbortError") throw e;
-    if (!raw) return askAssistant(args);
+    if (!raw) return plain();
   }
 
   const shaped = shapeAnswer(raw);

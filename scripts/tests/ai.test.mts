@@ -75,6 +75,12 @@ assert.equal(shapeAction({ type: "set_profile", field: "diet", value: "Vegetaria
 assert.equal(shapeAction({ type: "set_profile", field: "diet", value: "vegan" })?.value, "vegan");
 assert.equal(shapeAction({ type: "set_targets", calories: 99999 })?.calories, 6000, "contract target ranges");
 assert.equal(shapeAction({ type: "log_meal", slot: "Brunch", text: "x" }), null, "canonical slots only");
+assert.deepEqual(shapeAction({ type: "log_meal", slot: "lunch", text: "2 roti" }), {
+  type: "log_meal",
+  slot: "Lunch",
+  text: "2 roti",
+  kcal: null,
+});
 assert.equal(shapeAction({ type: "log_water", ml: 0 })?.ml, 1, "water floor is 1 ml");
 assert.equal(
   actionSummary({ type: "update_meal", id: "log-1", title: null, kcal: 420, protein: null, carbs: null, fat: null }),

@@ -1,0 +1,25 @@
+name = "noeur-reset"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+# Free plan. D1 holds only hashes: an emailed code, its expiry, and the single-use
+# token that follows. No address, code or password is ever stored in the clear.
+[[d1_databases]]
+binding = "DB"
+database_name = "noeur-reset"
+database_id = "3e48bdbf-eb5f-4e6c-9fb4-3f011ac0748b"
+
+# The email's icon and the landing page's typefaces, served from this same Worker
+# so the mail never depends on another project staying deployed.
+[assets]
+directory = "./public"
+
+[vars]
+FIREBASE_PROJECT_ID = "noeur-55363"
+MAIL_FROM_EMAIL = "noeur.help@outlook.com"
+MAIL_FROM_NAME = "Noeur"
+MAIL_REPLY_TO = "noeur.help@outlook.com"
+PUBLIC_BASE_URL = "https://noeur-reset.noeur.workers.dev"
+# Admin allowlist: usernames match any of these domains; full emails keep their own domain.
+ADMIN_EMAIL_DOMAINS = "gmail.com"
+ADMIN_EMAILS = "support.unihaul,shivamnagar3931"

@@ -243,7 +243,7 @@ const VOICE_SPEECH_DB = -40;
 /** dB must stay at or above this long enough before background counts as speech. */
 const VOICE_SPEECH_HOLD_MS = 320;
 /** After speech, level must stay under the gate this long to auto-send. */
-const VOICE_SILENCE_MS = 1400;
+const VOICE_SILENCE_MS = 1000;
 /** Once speaking, the gate tracks the peak so distant noise is ignored. */
 const VOICE_PEAK_MARGIN_DB = 14;
 const VOICE_POLL_MS = 100;
@@ -251,6 +251,12 @@ const VOICE_POLL_MS = 100;
 const VOICE_NO_SPEECH_MS = 15000;
 /** Caps one spoken turn at 60 s. */
 const VOICE_MAX_TURN_MS = 60000;
+/** Sustained speech during TTS ends playback and keeps the same recording as the next turn. */
+const VOICE_BARGE_HOLD_MS = 200;
+/** dB above the frozen playback echo a voice must reach to barge in. */
+const VOICE_BARGE_MARGIN_DB = 8;
+/** Playback echo is learned only this long, then the barge gate freezes. */
+const VOICE_BARGE_LEARN_MS = 250;
 
 /** A theme hex with the alpha a fading background needs; theme colors are solid hex here. */
 function withAlpha(hex: string, alpha: number): string {
@@ -260,11 +266,32 @@ function withAlpha(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
-/** The spoken greeting for the active language and the user's first name. */
-function greetingFor(languageCode: string, displayName?: string | null): string {
+/** Rotates spoken openers so every voice session starts with a fresh line. */
+const VOICE_GREETINGS = {
+  hi: [
+    (name: string) => `नमस्ते${name ? ` ${name}` : ""}, आज आपने क्या खाया?`,
+    (name: string) => `हाय${name ? ` ${name}` : ""}, बताइए आज क्या खाया?`,
+    (name: string) => `आज खाने में क्या था?`,
+    (name: string) => `${name ? `${name}, ` : ""}आज क्या खाया, बताइए?`,
+  ],
+  en: [
+    (name: string) => `Hi${name ? ` ${name}` : ""}, tell me what you ate today.`,
+    (name: string) => `Hey${name ? ` ${name}` : ""}, what’s on your plate today?`,
+    (name: string) => `What did you have today?`,
+    (name: string) => `Hi${name ? ` ${name}` : ""}, what did you eat today?`,
+  ],
+};
+let greetingSequence = -1;
+function nextGreetingVariant(): number {
+  greetingSequence += 1;
+  return greetingSequence;
+}
+
+/** The spoken greeting for the active language, user and rotation step. */
+function greetingFor(languageCode: string, displayName?: string | null, variant = 0): string {
   const first = (displayName ?? "").trim().split(/\s+/)[0] ?? "";
-  const hello = languageCode === "hi" ? `नमस्ते${first ? ` ${first}` : ""}` : `Hi${first ? ` ${first}` : ""}`;
-  return languageCode === "hi" ? `${hello}, बताइए आज आपने क्या खाया?` : `${hello}, tell me what you ate today.`;
+  const lines = languageCode === "hi" ? VOICE_GREETINGS.hi : VOICE_GREETINGS.en;
+  return lines[variant % lines.length](first);
 }
 
 /** Shares one greeting TTS request so opening voice starts from cached audio. */
@@ -529,6 +556,18 @@ function Body({
   /** Consecutive empty turns; the third closes voice mode. */
   const voiceEmptyTurns = useRef(0);
   const voiceSilenceTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** Polls mic metering during playback so talking over the reply can interrupt it. */
+  const voiceBargeTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** True once the user talks over the current utterance. */
+  const voiceBargeHeard = useRef(false);
+  /** Incremented per utterance so a late player cannot speak over a newer turn. */
+  const voiceUtterance = useRef(0);
+  /** True while a listening-turn watcher owns the live recording. */
+  const voiceTurnLive = useRef(false);
+  /** True while an utterance is being spoken in voice mode. */
+  const voiceSaying = useRef(false);
+  /** Latest send for voice-loop closures pinned to the render that started the loop. */
+  const sendRef = useRef<((text: string, shots: Shot[], attachedText: string | undefined, fromComposer: boolean, voiceTurn: boolean) => Promise<{ id: string; text: string; actions: AgentAction[] } | null>) | null>(null);
   const voiceRecorder = useAudioRecorder(VOICE_CONVERSATION_OPTIONS);
   /** Live mic level 0–1 while listening; drives the voice-bar bars. */
   const voiceLevel = useSharedValue(0);
@@ -1160,11 +1199,15 @@ function Body({
   const playSpeech = async (id: string, phrase: string, quiet = false, preloaded?: Promise<string>) => {
     setSpeakingId(id);
     const session = voiceSession.current;
+    const utterance = voiceUtterance.current;
     const isOrb = id === "voice-orb";
     const live = () => voiceAlive.current && voiceSession.current === session;
     try {
       const audio = await (preloaded ?? speakText(phrase, getIdToken, voiceLanguageCode));
-      if (isOrb && !live()) return;
+      if (isOrb && (!live() || utterance !== voiceUtterance.current || voiceBargeHeard.current)) {
+        setSpeakingId((v) => (v === id ? null : v));
+        return;
+      }
       const { File, Paths } = await import("expo-file-system");
       const file = new File(Paths.cache, `noeur-speech-${id}.mp3`);
       file.create({ overwrite: true });
@@ -1198,6 +1241,12 @@ function Body({
           if (status.didJustFinish) finish();
         });
         timer = setTimeout(finish, Math.min(30000, Math.max(6000, phrase.length * 150)));
+        if (isOrb && (utterance !== voiceUtterance.current || voiceBargeHeard.current)) {
+          if (speechPlayer.current === player) speechPlayer.current = null;
+          player.release();
+          finish();
+          return;
+        }
         player.play();
       });
       if (isOrb && !live()) return;
@@ -1219,9 +1268,27 @@ function Body({
     void playSpeech(id, text);
   };
 
-  /** Speaks one phrase in voice mode and waits for playback to finish before listening. */
+  /** Speaks one phrase in voice mode while the mic stays live for interruptions. */
   const sayInVoice = async (phrase: string, preloaded?: Promise<string>) => {
-    await playSpeech("voice-orb", phrase, true, preloaded);
+    const session = voiceSession.current;
+    const live = () => voiceAlive.current && voiceSession.current === session;
+    voiceUtterance.current += 1;
+    const utterance = voiceUtterance.current;
+    voiceBargeHeard.current = false;
+    voiceSaying.current = true;
+    try {
+      const listening = await startBargeRecording(session);
+      if (!live()) return;
+      if (listening) beginBargeWatch(session);
+      await playSpeech("voice-orb", phrase, true, preloaded);
+      if (!live() || utterance !== voiceUtterance.current) return;
+      stopBargeWatch();
+      if (voiceBargeHeard.current || voiceTurnLive.current) return;
+      voiceRecording.current = false;
+      await voiceRecorder.stop().catch(() => undefined);
+    } finally {
+      if (utterance === voiceUtterance.current) voiceSaying.current = false;
+    }
   };
 
   const stopSilenceWatch = () => {
@@ -1229,6 +1296,201 @@ function Body({
       clearInterval(voiceSilenceTimer.current);
       voiceSilenceTimer.current = null;
     }
+  };
+
+  const stopBargeWatch = () => {
+    if (voiceBargeTimer.current) {
+      clearInterval(voiceBargeTimer.current);
+      voiceBargeTimer.current = null;
+    }
+  };
+
+  /** Prepares the recorder, retrying once after a stop left by an interrupted turn. */
+  const prepareVoiceRecorder = async (session: number): Promise<boolean> => {
+    const live = () => voiceAlive.current && voiceSession.current === session;
+    try {
+      await voiceRecorder.prepareToRecordAsync();
+    } catch {
+      // A prepared recorder left by an interrupted turn rejects the next prepare.
+      await voiceRecorder.stop().catch(() => undefined);
+      if (!live()) return false;
+      try {
+        await voiceRecorder.prepareToRecordAsync();
+      } catch {
+        return false;
+      }
+    }
+    return live();
+  };
+
+  /** Watches one live recording and ends the turn on a pause, silence, or the cap. */
+  const beginVoiceTurnWatch = (session: number, heard = false, peakIn: number | null = null) => {
+    const live = () => voiceAlive.current && voiceSession.current === session;
+    stopSilenceWatch();
+    voiceTurnLive.current = true;
+    const turn = ++voiceTurn.current;
+    let heardSpeech = heard;
+    let quietSince: number | null = null;
+    let loudSince: number | null = null;
+    let peak: number | null = peakIn;
+    const startedAt = Date.now();
+    voiceSilenceTimer.current = setInterval(() => {
+      if (!live() || turn !== voiceTurn.current || !voiceRecording.current) {
+        stopSilenceWatch();
+        return;
+      }
+      let db: number | undefined;
+      try {
+        const status = voiceRecorder.getStatus();
+        if (!status.isRecording) return;
+        db = status.metering;
+      } catch {
+        return;
+      }
+      if (typeof db !== "number") return;
+      const now = Date.now();
+      const gate =
+        heardSpeech && peak !== null
+          ? Math.max(VOICE_SPEECH_DB, peak - VOICE_PEAK_MARGIN_DB)
+          : VOICE_SPEECH_DB;
+      const level = Math.min(1, Math.max(0, (db + 60) / 35));
+      voiceLevel.value = withTiming(db >= gate ? level : level * 0.35, { duration: 140 });
+      if (db >= gate) {
+        loudSince = loudSince ?? now;
+        if (!heardSpeech && now - loudSince >= VOICE_SPEECH_HOLD_MS) heardSpeech = true;
+        if (heardSpeech) {
+          quietSince = null;
+          peak = peak === null ? db : Math.max(peak, db);
+        }
+      } else {
+        loudSince = null;
+        if (heardSpeech && quietSince === null) quietSince = now;
+      }
+      const paused = heardSpeech && quietSince !== null && now - quietSince >= VOICE_SILENCE_MS;
+      const noSpeech = !heardSpeech && now - startedAt >= VOICE_NO_SPEECH_MS;
+      const overlong = heardSpeech && now - startedAt >= VOICE_MAX_TURN_MS;
+      if (!paused && !noSpeech && !overlong) return;
+      if (__DEV__) {
+        const reason = paused ? "pause" : noSpeech ? "no-speech" : "max-turn";
+        console.warn("[voice] turn end", reason, "peakDb", peak === null ? "none" : peak.toFixed(1));
+      }
+      stopSilenceWatch();
+      void finishVoiceTurn();
+    }, VOICE_POLL_MS);
+  };
+
+  /** Hands the live recording to the user, cutting playback without restarting the mic. */
+  const takeOverVoiceTurn = (session: number, heard: boolean, peak: number | null) => {
+    if (!voiceAlive.current || voiceSession.current !== session || voiceTurnLive.current || !voiceRecording.current) return;
+    voiceBargeHeard.current = true;
+    stopBargeWatch();
+    stopSilenceWatch();
+    speechPlayer.current?.pause();
+    const finishSpeech = speechDone.current;
+    speechDone.current = null;
+    finishSpeech?.();
+    setVoicePhase("listening");
+    haptics.light();
+    beginVoiceTurnWatch(session, heard, peak);
+  };
+
+  /** Starts recording silently under the reply so the user can talk over it. */
+  const startBargeRecording = async (session: number): Promise<boolean> => {
+    const live = () => voiceAlive.current && voiceSession.current === session;
+    try {
+      const permission = await requestRecordingPermissionsAsync();
+      if (!live() || !permission.granted) return false;
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
+        interruptionMode: "doNotMix",
+      });
+      if (!live()) return false;
+      if (!(await prepareVoiceRecorder(session))) return false;
+      speechPlayer.current?.pause();
+      voiceRecorder.record();
+      voiceRecording.current = true;
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  /** Tapping while the agent speaks cuts playback and hands the turn to the user. */
+  const interruptSpeechForUser = (session: number) => {
+    if (!voiceAlive.current || voiceSession.current !== session) return;
+    if (voiceRecording.current && !voiceTurnLive.current) {
+      takeOverVoiceTurn(session, false, null);
+      return;
+    }
+    voiceBargeHeard.current = true;
+    stopBargeWatch();
+    stopSilenceWatch();
+    speechPlayer.current?.pause();
+    const finishSpeech = speechDone.current;
+    speechDone.current = null;
+    finishSpeech?.();
+    setVoicePhase("listening");
+    haptics.light();
+    if (voiceRecording.current) return;
+    voiceTurnLive.current = true;
+    void (async () => {
+      const listening = await startBargeRecording(session);
+      if (!voiceAlive.current || voiceSession.current !== session) return;
+      if (listening) {
+        beginVoiceTurnWatch(session, false, null);
+      } else {
+        voiceTurnLive.current = false;
+        void startVoiceTurn();
+      }
+    })();
+  };
+
+  /** Polls metering during playback and interrupts on sustained speech above the echo. */
+  const beginBargeWatch = (session: number) => {
+    stopBargeWatch();
+    let loudSince: number | null = null;
+    let echoBase: number | null = null;
+    let playingSince: number | null = null;
+    let peak: number | null = null;
+    const startedAt = Date.now();
+    voiceBargeTimer.current = setInterval(() => {
+      if (!voiceAlive.current || voiceSession.current !== session || !voiceRecording.current || voiceTurnLive.current) {
+        stopBargeWatch();
+        return;
+      }
+      let db: number | undefined;
+      try {
+        const status = voiceRecorder.getStatus();
+        if (!status.isRecording) return;
+        db = status.metering;
+      } catch {
+        return;
+      }
+      if (typeof db !== "number" || Date.now() - startedAt < 150) return;
+      const now = Date.now();
+      let gate = VOICE_SPEECH_DB;
+      if (speechPlayer.current?.playing === true) {
+        playingSince = playingSince ?? now;
+        if (now - playingSince < VOICE_BARGE_LEARN_MS) {
+          echoBase = echoBase === null ? db : echoBase * 0.7 + db * 0.3;
+          loudSince = null;
+          return;
+        }
+        if (echoBase === null) echoBase = db;
+        gate = Math.min(-6, Math.max(VOICE_SPEECH_DB, echoBase + VOICE_BARGE_MARGIN_DB));
+      }
+      if (db >= gate) {
+        loudSince = loudSince ?? now;
+        peak = peak === null ? db : Math.max(peak, db);
+        if (now - loudSince >= VOICE_BARGE_HOLD_MS) {
+          stopBargeWatch();
+          takeOverVoiceTurn(session, true, peak);
+        }
+      } else {
+        loudSince = null;
+      }
+    }, VOICE_POLL_MS);
   };
 
   /** Ends the current recording, asks the assistant, speaks the summary, then listens again. */
@@ -1289,6 +1551,7 @@ function Body({
     const session = voiceSession.current;
     const live = () => voiceAlive.current && voiceSession.current === session;
     voiceRecording.current = false;
+    voiceTurnLive.current = false;
     stopSilenceWatch();
     setVoicePhase("thinking");
     voiceLevel.value = withTiming(0, { duration: 180 });
@@ -1327,7 +1590,7 @@ function Body({
       if (live()) void startVoiceTurn();
       return;
     }
-    const result = await send(transcript.trim(), [], undefined, false, true);
+    const result = sendRef.current ? await sendRef.current(transcript.trim(), [], undefined, false, true) : null;
     if (!live()) return;
     let summary = "I couldn’t reach the assistant. Try again.";
     let speech: Promise<string> | undefined;
@@ -1347,7 +1610,7 @@ function Body({
 
   /** Records one spoken turn and auto-sends it once the user has paused. */
   const startVoiceTurn = async () => {
-    if (!voiceAlive.current) return;
+    if (!voiceAlive.current || voiceTurnLive.current || voiceSaying.current) return;
     const session = voiceSession.current;
     const live = () => voiceAlive.current && voiceSession.current === session;
     stopSilenceWatch();
@@ -1370,14 +1633,7 @@ function Body({
         interruptionMode: "doNotMix",
       });
       if (!live()) return;
-      try {
-        await voiceRecorder.prepareToRecordAsync();
-      } catch {
-        // A prepared recorder left by an interrupted turn rejects the next prepare.
-        await voiceRecorder.stop().catch(() => undefined);
-        if (!live()) return;
-        await voiceRecorder.prepareToRecordAsync();
-      }
+      if (!(await prepareVoiceRecorder(session))) throw new Error("recorder prepare failed");
       if (!live()) {
         await voiceRecorder.stop().catch(() => undefined);
         return;
@@ -1386,55 +1642,7 @@ function Body({
       voiceLevel.value = 0;
       voiceRecorder.record();
       voiceRecording.current = true;
-      const turn = ++voiceTurn.current;
-      let heardSpeech = false;
-      let quietSince: number | null = null;
-      let loudSince: number | null = null;
-      let peak: number | null = null;
-      const startedAt = Date.now();
-      voiceSilenceTimer.current = setInterval(() => {
-        if (!live() || turn !== voiceTurn.current || !voiceRecording.current) {
-          stopSilenceWatch();
-          return;
-        }
-        let db: number | undefined;
-        try {
-          const status = voiceRecorder.getStatus();
-          if (!status.isRecording) return;
-          db = status.metering;
-        } catch {
-          return;
-        }
-        if (typeof db !== "number") return;
-        const now = Date.now();
-        const gate =
-          heardSpeech && peak !== null
-            ? Math.max(VOICE_SPEECH_DB, peak - VOICE_PEAK_MARGIN_DB)
-            : VOICE_SPEECH_DB;
-        const level = Math.min(1, Math.max(0, (db + 60) / 35));
-        voiceLevel.value = withTiming(db >= gate ? level : level * 0.35, { duration: 140 });
-        if (db >= gate) {
-          loudSince = loudSince ?? now;
-          if (!heardSpeech && now - loudSince >= VOICE_SPEECH_HOLD_MS) heardSpeech = true;
-          if (heardSpeech) {
-            quietSince = null;
-            peak = peak === null ? db : Math.max(peak, db);
-          }
-        } else {
-          loudSince = null;
-          if (heardSpeech && quietSince === null) quietSince = now;
-        }
-        const paused = heardSpeech && quietSince !== null && now - quietSince >= VOICE_SILENCE_MS;
-        const noSpeech = !heardSpeech && now - startedAt >= VOICE_NO_SPEECH_MS;
-        const overlong = heardSpeech && now - startedAt >= VOICE_MAX_TURN_MS;
-        if (!paused && !noSpeech && !overlong) return;
-        if (__DEV__) {
-          const reason = paused ? "pause" : noSpeech ? "no-speech" : "max-turn";
-          console.warn("[voice] turn end", reason, "peakDb", peak === null ? "none" : peak.toFixed(1));
-        }
-        stopSilenceWatch();
-        void finishVoiceTurn();
-      }, VOICE_POLL_MS);
+      beginVoiceTurnWatch(session);
     } catch (error) {
       console.warn("[voice] startVoiceTurn failed", error);
       stopSilenceWatch();
@@ -1453,7 +1661,7 @@ function Body({
     const session = voiceSession.current;
     const live = () => voiceAlive.current && voiceSession.current === session;
     if (voiceAlive.current) setVoicePhase("thinking");
-    const result = await send(input, shots, document?.text, true, true);
+    const result = sendRef.current ? await sendRef.current(input, shots, document?.text, true, true) : null;
     if (!live() || !result) return;
     let summary: string;
     let speech: Promise<string>;
@@ -1486,11 +1694,13 @@ function Body({
       });
       const session = ++voiceSession.current;
       voiceAlive.current = true;
+      voiceTurnLive.current = false;
+      voiceBargeHeard.current = false;
       voiceEmptyTurns.current = 0;
       speechPlayer.current?.pause();
       setVoiceOpen(true);
       setVoicePhase("thinking");
-      const greeting = greetingFor(voiceLanguageCode, user?.displayName);
+      const greeting = greetingFor(voiceLanguageCode, user?.displayName, nextGreetingVariant());
       const audio = loadGreetingAudio(greeting, voiceLanguageCode, getIdToken);
       await sayInVoice(greeting, audio);
       if (voiceAlive.current && voiceSession.current === session) void startVoiceTurn();
@@ -1506,6 +1716,11 @@ function Body({
     voiceOpening.current = false;
     voiceRecording.current = false;
     voiceTurn.current += 1;
+    voiceUtterance.current += 1;
+    voiceTurnLive.current = false;
+    voiceSaying.current = false;
+    voiceBargeHeard.current = false;
+    stopBargeWatch();
     stopSilenceWatch();
     voiceLevel.value = 0;
     const finishSpeech = speechDone.current;
@@ -1525,6 +1740,7 @@ function Body({
       voiceAlive.current = false;
       voiceSession.current += 1;
       if (voiceSilenceTimer.current) clearInterval(voiceSilenceTimer.current);
+      stopBargeWatch();
       speechDone.current?.();
       speechPlayer.current?.release();
       speechPlayer.current = null;
@@ -1817,6 +2033,11 @@ function Body({
         },
       });
       abortRef.current = null;
+      // Seed the reveal from a non-streamed fallback answer.
+      if (!streamed && ans.reply) {
+        streamed = ans.reply;
+        setStage((s) => laterStage(s, "responding"));
+      }
       streamDone = true;
       if (voiceTurn) {
         finishReveal();
@@ -1907,6 +2128,11 @@ function Body({
     }
     return null;
   };
+
+  /** Keeps sendRef on the latest render so voice turns never send a stale day context. */
+  useEffect(() => {
+    sendRef.current = send;
+  });
 
   /** Send a recorded utterance to the model and return its transcript. Returns null on failure so
    *  the live words stand; only actionable errors (sign in, quota, setup) are surfaced. */
@@ -3065,19 +3291,23 @@ function Body({
               if (voicePhase === "listening" && voiceRecording.current) {
                 stopSilenceWatch();
                 void finishVoiceTurn();
+              } else if (voicePhase === "speaking") {
+                interruptSpeechForUser(voiceSession.current);
               }
             }}
-            disabled={voicePhase !== "listening" || !voiceRecording.current}
+            disabled={!(voicePhase === "listening" || voicePhase === "speaking")}
             accessibilityRole="button"
             accessibilityLabel={
               voicePhase === "listening"
                 ? "Tap when you have finished speaking"
-                : "Voice conversation"
+                : voicePhase === "speaking"
+                  ? "Tap to interrupt and speak"
+                  : "Voice conversation"
             }
             accessibilityState={{
-              disabled: voicePhase !== "listening" || !voiceRecording.current,
+              disabled: !(voicePhase === "listening" || voicePhase === "speaking"),
             }}
-            style={({ pressed }) => [{ opacity: pressed && voicePhase === "listening" ? 0.88 : 1 }]}
+            style={({ pressed }) => [{ opacity: pressed && (voicePhase === "listening" || voicePhase === "speaking") ? 0.88 : 1 }]}
           >
             <Animated.View
               entering={

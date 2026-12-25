@@ -16,9 +16,9 @@ id = "be0faf9c0bf7474da0d4ca91a3530b64"
 [vars]
 FIREBASE_PROJECT_ID = "noeur-55363"
 GROQ_VISION_MODEL = "qwen/qwen3.8-27b"
-GROQ_TEXT_MODEL = "openai/gpt-oss-20b"
+GROQ_TEXT_MODEL = "qwen/qwen3.8-27b"
 CF_VISION_MODEL = "@cf/qwen/qwen3.8-27b"
-CF_TEXT_MODEL = "@cf/meta/llama-3.1-8b-instruct"
+CF_TEXT_MODEL = "@cf/qwen/qwen3.8-27b"
 # The daily free allowance per lane; change here + `npx wrangler deploy`, or edit the vars in
 # the dashboard (Cloudflare → Workers → noeur-ai → Settings → Variables) for an instant move.
 # A dashboard edit is temporary: the next deploy writes these values back. "0" closes the lane.

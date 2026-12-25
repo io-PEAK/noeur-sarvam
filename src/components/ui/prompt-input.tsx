@@ -92,7 +92,7 @@ const VOICE_COPY: Record<VoicePhase, { title: string; hint: string }> = {
   idle: { title: "Voice", hint: "Speak after the greeting" },
   listening: { title: "Listening", hint: "Tap the orb when you’re done, or pause briefly" },
   thinking: { title: "Thinking", hint: "Finding your answer" },
-  speaking: { title: "Speaking", hint: "" },
+  speaking: { title: "Speaking", hint: "Talk over me to interrupt" },
 };
 
 const WAVE_BARS = [
