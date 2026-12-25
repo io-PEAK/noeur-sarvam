@@ -51,3 +51,10 @@ The blue waveform button on an empty prompt opens a hands-free voice conversatio
 the orb greets you by name, you speak, and it speaks the reply summary back.
 The mic button remains dictation into the prompt for the normal send path.
 
+---
+
+## Contents
+
+- [Directory Structure](#directory-structure)
+- [Screenshots](#screenshots)
+- [Features](#features)
