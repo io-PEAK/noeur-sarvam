@@ -85,3 +85,14 @@ The mic button remains dictation into the prompt for the normal send path.
 │   ├── data/              ← plan, nutrition, sleep and chat contexts
 │   ├── lib/               ← pure logic: targets, plan parser, AI client, portions
 │   ├── theme/ constants/  ← design tokens and the theme provider
+│   └── hooks/             ← keyboard height, colour scheme, display name
+├── worker/                ← Cloudflare Worker: the AI proxy (Groq + Workers AI)
+├── web/                   ← the marketing site (Astro) and the /download gateway
+├── scripts/               ← release tooling and the test suites
+├── assets/                ← icons, illustrations, tab bar art
+├── firestore.rules        ← per-collection access rules
+└── app.json  eas.json     ← Expo config and the EAS build profiles
+```
+
+---
+
