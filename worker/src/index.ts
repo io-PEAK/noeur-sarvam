@@ -6,7 +6,7 @@
  * and returns JSON without logging the body. Plan nutrition is estimated by the model and shown as
  * an estimate in the app; food catalog entries are priced on-device from their stored serving data.
  */
-import { bulbulLanguage, callSarvam105b, speakSarvam, translateSarvam, transcribeSarvam } from "./sarvam";
+import { bulbulLanguage, callSarvam105b, callSarvamPrism, callTokenFactory, extractDocumentSarvam, speakSarvam, translateSarvam, transcribeSarvam } from "./sarvam";
 import { ACTION_TOOL_NAMES, REPORT_ITEMS_TOOL, TOOLS, TOOL_SYSTEM } from "./tools";
 import {
   proposalReply,
@@ -303,21 +303,28 @@ async function callGroq(env: Env, deps: Deps, body: InBody): Promise<string> {
   return content;
 }
 
-/** Text lane order: sarvam-105b, then Groq, then Workers AI; photos skip Sarvam. */
+/** Text lane order: sarvam-105b, then Token Factory, then Groq, then Workers AI; photos skip Sarvam. */
 async function completeText(
   env: Env,
   deps: Deps,
   body: InBody,
 ): Promise<{ raw: string; provider: "sarvam" | "groq" | "cf" }> {
   if (env.SARVAM_API_KEY && photosOf(body).length === 0) {
+    const msgs = [
+      { role: "system", content: `${SYSTEM}\n\n${languageDirective(body)}` },
+      ...body.messages.map((m) => ({ role: m.role, content: m.text })),
+    ];
     try {
-      const raw = await callSarvam105b(env, deps.fetch, [
-        { role: "system", content: `${SYSTEM}\n\n${languageDirective(body)}` },
-        ...body.messages.map((m) => ({ role: m.role, content: m.text })),
-      ]);
+      const raw = await callSarvam105b(env, deps.fetch, msgs);
       return { raw, provider: "sarvam" };
     } catch (e) {
       console.warn("sarvam chat failed", e instanceof Error ? e.message : e);
+    }
+    try {
+      const raw = await callTokenFactory(env, deps.fetch, msgs);
+      return { raw, provider: "sarvam" };
+    } catch (e) {
+      console.warn("sarvam token-factory failed", e instanceof Error ? e.message : e);
     }
   }
   try {
@@ -1468,6 +1475,49 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
     } catch (e) {
       console.warn("sarvam tts failed", e instanceof Error ? e.message : e);
       return json({ error: "speak unavailable" }, 503);
+    }
+  }
+  if (url.pathname === "/v1/document/extract" && req.method === "POST") {
+    if (!env.SARVAM_API_KEY) return json({ error: "document unavailable" }, 503);
+    let form: FormData;
+    try {
+      form = await req.formData();
+    } catch {
+      return json({ error: "bad form" }, 400);
+    }
+    const file = form.get("file");
+    if (!(file instanceof File) || file.size === 0) return json({ error: "missing file" }, 400);
+    const mode = form.get("mode") === "diet_plan" ? "diet_plan" : "nutrition_label";
+    try {
+      const extracted = await extractDocumentSarvam(env, deps.fetch, file, mode);
+      await charge();
+      return json({ extracted, provider: "sarvam-document-ai" });
+    } catch (e) {
+      console.warn("sarvam document failed", e instanceof Error ? e.message : e);
+      return json({ error: "document unavailable" }, 503);
+    }
+  }
+  if (url.pathname === "/v1/decisions" && req.method === "POST") {
+    if (!env.SARVAM_API_KEY) return json({ error: "decisions unavailable" }, 503);
+    let input = "";
+    let question = "";
+    let options: string[] | undefined;
+    try {
+      const parsed = (await req.json()) as { input?: unknown; question?: unknown; options?: unknown };
+      input = typeof parsed.input === "string" ? parsed.input.trim() : "";
+      question = typeof parsed.question === "string" ? parsed.question.trim() : "";
+      options = Array.isArray(parsed.options) ? parsed.options.filter((o): o is string => typeof o === "string") : undefined;
+    } catch {
+      return json({ error: "bad json" }, 400);
+    }
+    if (!input || !question) return json({ error: "bad input" }, 400);
+    try {
+      const decision = await callSarvamPrism(env, deps.fetch, input, question, options);
+      await charge();
+      return json({ decision, provider: "sarvam-prism" });
+    } catch (e) {
+      console.warn("sarvam prism failed", e instanceof Error ? e.message : e);
+      return json({ error: "decisions unavailable" }, 503);
     }
   }
   const text = await req.text();

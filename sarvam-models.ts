@@ -6,4 +6,7 @@ export const SARVAM_MODELS = {
   tts: "bulbul:v4-flash",
   text: "sarvam-105b",
   translate: "mayura:v1",
+  tokenFactory: "gemma-4-26b-a4b",
+  prism: "sarvam-prism",
+  document: "sarvam-vision",
 } as const;

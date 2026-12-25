@@ -36,7 +36,10 @@ meal by speaking in their own language and hear the assistant answer back in it:
 | --- | --- | --- |
 | Saaras | `saaras:v4` (`mode=codemix`, dish `keyterms`) | Worker `/v1/voice/transcribe`, Groq fallback |
 | Bulbul | `bulbul:v4-flash` (per-language persona) | Worker `/v1/voice/speak`, listen button in chat |
-| Sarvam 105B | `sarvam-105b` via `/v2/chat/completions` | Worker text lane, ahead of Groq/Workers AI (photos stay on vision) |
+| Sarvam 105B | `sarvam-105b` via `/v2/chat/completions` | Worker text lane, ahead of Token Factory/Groq/Workers AI (photos stay on vision) |
+| Token Factory | `gemma-4-26b-a4b` via `/v2/chat/completions` | Worker open-weight fallback lane behind Sarvam 105B |
+| Sarvam Prism | `sarvam-prism` via `/v2/decisions` | Worker `/v1/decisions` for structured intent triage & scoring |
+| Document AI | `sarvam-vision` via `/doc-digitization/extract` | Worker `/v1/document/extract` for nutrition labels & PDF diet plans |
 | Mayura | `mayura:v1` via `/translate` | Worker `/v1/translate` for ml/pa dictation, Groq fallback |
 
 Setup: create a Sarvam key at indus.sarvam.ai/key-management, then

@@ -1412,7 +1412,6 @@ const styles = StyleSheet.create({
   wrap: {
     borderRadius: 24,
     gap: 6,
-    overflow: "hidden",
   },
   // Same radius as the composer so the glow, clip and pill share one silhouette.
   glowLayer: {
