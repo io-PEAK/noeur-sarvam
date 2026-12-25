@@ -73,3 +73,9 @@ The mic button remains dictation into the prompt for the normal send path.
 
 ---
 
+## Directory Structure
+
+```
+.
+├── src/                   ← the app (Expo Router + TypeScript, strict)
+│   ├── app/               ← routes: Home, Analyze, Food, Plans, Settings
