@@ -108,6 +108,7 @@ import {
   askAssistantStreamed,
   hintFor,
   matchItems,
+  extractNutritionDocument,
   prepareImage,
   speakText,
   spokenSummary,
@@ -1753,19 +1754,26 @@ function Body({
     try {
       const DocumentPicker = await import("expo-document-picker");
       const result = await DocumentPicker.getDocumentAsync({
-        type: ["text/plain", "text/markdown", "text/*"],
+        type: ["text/plain", "text/markdown", "text/*", "application/pdf"],
         copyToCacheDirectory: true,
         multiple: false,
       });
       if (result.canceled || !result.assets[0]) return;
       const asset = result.assets[0];
       const lowerName = asset.name.toLowerCase();
-      if (!lowerName.endsWith(".txt") && !lowerName.endsWith(".md")) {
-        push(msg("assistant", "Choose a .txt or .md plan file. PDF import is not available yet."));
+      let text = "";
+      if (lowerName.endsWith(".pdf")) {
+        const res = await fetch(asset.uri);
+        const blob = await res.blob();
+        const extracted = await extractNutritionDocument(blob, asset.name, "diet_plan");
+        text = (extracted.rawText ?? "").trim();
+      } else if (lowerName.endsWith(".txt") || lowerName.endsWith(".md")) {
+        const { File } = await import("expo-file-system");
+        text = await new File(asset.uri).text();
+      } else {
+        push(msg("assistant", "Choose a .txt, .md, or .pdf plan file."));
         return;
       }
-      const { File } = await import("expo-file-system");
-      const text = await new File(asset.uri).text();
       if (!text.trim()) {
         push(msg("assistant", "That file is empty. Choose a plan with meals or workouts in it."));
         return;
@@ -1780,8 +1788,62 @@ function Body({
       setShots([]);
       haptics.light();
     } catch {
-      push(msg("assistant", "I couldn’t open that file. Choose a plain text or Markdown plan."));
+      push(msg("assistant", "I couldn’t open that file. Choose a plain text, Markdown, or PDF plan."));
     }
+  };
+
+  /** Extracts a packaged food nutrition label via Sarvam Document AI. */
+  const extractLabelFromShot = async (shot: Shot) => {
+    const res = await fetch(shot.uri);
+    const blob = await res.blob();
+    return extractNutritionDocument(blob, "nutrition-label.jpg", "nutrition_label");
+  };
+
+  /** Formats extracted nutrition label fields into a concise confirmation summary. */
+  const formatLabelSummary = (extracted: {
+    productName?: string;
+    servingSize?: string;
+    calories?: number;
+    proteinG?: number;
+    carbsG?: number;
+    fatG?: number;
+  }) =>
+    [
+      extracted.productName || "Packaged food",
+      extracted.servingSize ? `(${extracted.servingSize})` : null,
+      extracted.calories != null ? `${Math.round(extracted.calories)} kcal` : null,
+      extracted.proteinG != null ? `P ${extracted.proteinG}g` : null,
+      extracted.carbsG != null ? `C ${extracted.carbsG}g` : null,
+      extracted.fatG != null ? `F ${extracted.fatG}g` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+  /** Classifies a Document AI result as a label, uncertain, or not a label. */
+  const classifyLabelResult = (extracted: {
+    calories?: number;
+    proteinG?: number;
+    carbsG?: number;
+    fatG?: number;
+    fiberG?: number;
+    sugarG?: number;
+    sodiumMg?: number;
+    rawText?: string;
+  }): "label" | "uncertain" | "food" => {
+    const macroCount = [
+      extracted.proteinG,
+      extracted.carbsG,
+      extracted.fatG,
+      extracted.fiberG,
+      extracted.sugarG,
+      extracted.sodiumMg,
+    ].filter((v) => v != null).length;
+    if (extracted.calories != null || macroCount >= 2) return "label";
+    const raw = (extracted.rawText ?? "").toLowerCase();
+    if (/\b(nutrition|kcal|energy|protein|carbohydrate|total fat|serving|sodium)\b/.test(raw)) {
+      return "uncertain";
+    }
+    return "food";
   };
 
   /** Base64 for each shot, waiting on any whose shrink is still running. Failed shots drop out. */
@@ -1878,7 +1940,9 @@ function Body({
     if (reviewTimer.current) clearTimeout(reviewTimer.current);
     reviewTimer.current = reading
       ? setTimeout(() => setStage((s) => laterStage(s, "thinking")), 2500)
-      : null;
+      : shots.length === 0
+        ? setTimeout(() => setStage((s) => laterStage(s, "clarifying")), 950)
+        : null;
     setShots([]);
     setPreviewOpen(false);
     setDocument(null);
@@ -1892,6 +1956,50 @@ function Body({
       if (!aiOn) {
         answerLocally(clean);
         return null;
+      }
+      // Route single-photo attachments automatically: explicit label hints go straight to
+      // Document AI; otherwise try Document AI unless the caption clearly describes a plated meal.
+      if (!attachedText && shots.length === 1) {
+        const lower = clean.toLowerCase();
+        const labelHint =
+          /\b(label|nutrition facts|nutrition info|ingredients|per 100|barcode|packet|pack|carton|wrapper)\b/.test(
+            lower,
+          );
+        const foodHint = /\b(plate|meal|dish|bowl|thali|lunch|dinner|breakfast|ate|eating)\b/.test(
+          lower,
+        );
+        if (labelHint || !foodHint) {
+          try {
+            const extracted = await extractLabelFromShot(shots[0]);
+            const kind = classifyLabelResult(extracted);
+            if (kind === "label" || labelHint) {
+              const summary = formatLabelSummary(extracted);
+              setInput(`Log ${summary}`);
+              const replyText =
+                kind === "label"
+                  ? `Read nutrition label: ${summary}. Review or edit the message below, then send to confirm logging.`
+                  : `I read what I could from that label: ${summary}. Please double-check the numbers below and edit before sending.`;
+              push(msg("assistant", replyText));
+              haptics.light();
+              return null;
+            }
+            if (kind === "uncertain") {
+              push(
+                msg(
+                  "assistant",
+                  "I’m not sure if that’s a nutrition label or a photo of your food. Reply with “label” to scan the nutrition facts or “meal” to estimate what’s on the plate.",
+                ),
+              );
+              return null;
+            }
+          } catch {
+            if (labelHint) {
+              push(msg("assistant", "I couldn’t read that nutrition label. Try a clearer photo."));
+              return null;
+            }
+            // Fall through to the food photo pipeline on non-label failures.
+          }
+        }
       }
       // The Worker never sees the user's log, so put the day in the question. Read the three
       // previous days from the diary source so corrections are visible to the next question.

@@ -12,7 +12,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
-import { PenLine } from "lucide-react-native";
+import { Brain, MessageCircleQuestionMark, PenLine } from "lucide-react-native";
 import { useAppTheme } from "@/theme/theme-context";
 
 /**
@@ -21,11 +21,11 @@ import { useAppTheme } from "@/theme/theme-context";
  * advance and hold a minimum beat, and the row stays mounted so a swap cannot remount the mark.
  */
 
-export type AiStage = "reviewing" | "thinking" | "responding";
+export type AiStage = "reviewing" | "thinking" | "clarifying" | "responding";
 
 /** Labels only ever move forward, in this order. */
-const STAGE_AT: AiStage[] = ["reviewing", "thinking", "responding"];
-const STAGE_RANK: Record<AiStage, number> = { reviewing: 0, thinking: 1, responding: 2 };
+const STAGE_AT: AiStage[] = ["reviewing", "thinking", "clarifying", "responding"];
+const STAGE_RANK: Record<AiStage, number> = { reviewing: 0, thinking: 1, clarifying: 2, responding: 3 };
 /** Minimum time a label stays up; faster swaps read as a flicker. */
 const MIN_LABEL_MS = 900;
 
@@ -348,29 +348,74 @@ export function AiStatus({ state }: { state: AiStage }) {
   }, []);
 
   const label =
-    shown === "reviewing" ? "Reviewing your plan" : shown === "thinking" ? "Thinking" : "Responding";
+    shown === "reviewing"
+      ? "Reviewing your plan"
+      : shown === "thinking"
+        ? "Thinking"
+        : shown === "clarifying"
+          ? "Clarifying"
+          : "Responding";
+
+  const hint =
+    shown === "thinking"
+      ? "Processing the request"
+      : shown === "clarifying"
+        ? "Checking whether more information is needed"
+        : null;
 
   return (
     // One accessible row: the live region announces the stage, not every clock tick.
-    <View style={styles.row} accessible accessibilityLiveRegion="polite" accessibilityLabel={label}>
+    <View
+      style={styles.row}
+      accessible
+      accessibilityLiveRegion="polite"
+      accessibilityLabel={hint ? `${label}. ${hint}` : label}
+    >
       <View style={styles.icon}>
         {shown === "responding" ? (
           <Pen color={c.text} animate={!reduce} />
         ) : shown === "reviewing" ? (
           <Dither color={c.text} animate={!reduce} />
+        ) : shown === "clarifying" ? (
+          <Animated.View
+            key="clarifying"
+            entering={reduce ? undefined : FadeIn.duration(180)}
+            exiting={reduce ? undefined : FadeOut.duration(140)}
+          >
+            <MessageCircleQuestionMark size={15} color={c.text} />
+          </Animated.View>
         ) : (
-          <Metaballs color={c.text} animate={!reduce} />
+          <Animated.View
+            key="thinking"
+            entering={reduce ? undefined : FadeIn.duration(180)}
+            exiting={reduce ? undefined : FadeOut.duration(140)}
+          >
+            <Brain size={15} color={c.text} />
+          </Animated.View>
         )}
       </View>
-      <Shimmer
-        text={label}
-        base={reduce ? c.textSecondary : c.textTertiary}
-        ink={c.text}
-        animate={!reduce}
-      />
-      {elapsed >= ELAPSED_AFTER && (
-        <Text style={[styles.clock, { color: c.textTertiary }]}>{fmtElapsed(elapsed)}</Text>
-      )}
+      <View style={styles.textCol}>
+        <View style={styles.topLine}>
+          <Shimmer
+            text={label}
+            base={reduce ? c.textSecondary : c.textTertiary}
+            ink={c.text}
+            animate={!reduce}
+          />
+          {elapsed >= ELAPSED_AFTER && (
+            <Text style={[styles.clock, { color: c.textTertiary }]}>{fmtElapsed(elapsed)}</Text>
+          )}
+        </View>
+        {hint && (
+          <Animated.View
+            key={shown}
+            entering={reduce ? undefined : FadeIn.duration(180)}
+            exiting={reduce ? undefined : FadeOut.duration(120)}
+          >
+            <Text style={[styles.hint, { color: c.textTertiary }]}>{hint}</Text>
+          </Animated.View>
+        )}
+      </View>
     </View>
   );
 }
@@ -386,7 +431,10 @@ const styles = StyleSheet.create({
   dither: { width: 12, height: 12, flexDirection: "row", flexWrap: "wrap", gap: 1.5, alignContent: "center", justifyContent: "center" },
   ditherDot: { width: 3, height: 3 },
   words: { flexShrink: 1, justifyContent: "center" },
+  textCol: { flexShrink: 1, gap: 1 },
+  topLine: { flexDirection: "row", alignItems: "center", gap: 10 },
   label: { fontSize: 14, fontWeight: "600", letterSpacing: -0.1, lineHeight: 20 },
+  hint: { fontSize: 12, fontWeight: "400", lineHeight: 16 },
   sizer: { opacity: 0 },
   clock: { fontSize: 14, fontWeight: "500", fontVariant: ["tabular-nums"] },
   slit: { position: "absolute", left: 0, top: 0, height: "100%", overflow: "hidden" },
