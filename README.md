@@ -20,12 +20,13 @@
 
   <img src="web/play-assets/feature-graphic-1024x500.png" alt="Noeur — Indian food, counted honestly" width="720" />
 
-  <br /><br />
+<br /><br />
 
-  ![Expo](https://img.shields.io/badge/Expo_SDK_57-000000?style=flat-square&logo=expo&logoColor=white)
-  ![TypeScript](https://img.shields.io/badge/TypeScript_strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
-  ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-F38020?style=flat-square&logo=cloudflare&logoColor=white)
-  ![Firebase](https://img.shields.io/badge/Firebase-FFCA28?style=flat-square&logo=firebase&logoColor=black)
+![Expo](https://img.shields.io/badge/Expo_SDK_57-000000?style=flat-square&logo=expo&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript_strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-F38020?style=flat-square&logo=cloudflare&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-FFCA28?style=flat-square&logo=firebase&logoColor=black)
+
 </div>
 
 ---
@@ -35,7 +36,7 @@
 Most calorie trackers fail Indian users in three ways:
 
 1. **Wrong food data** — generic Western databases miss home-cooked dal, sabzi, and regional dishes, or force users to guess calories per 100 g.
-2. **Unnatural units and languages** — people eat *2 rotis* and *1 katori dal* and speak Hindi, Tamil, Punjabi, Bengali, or Hinglish, not English gram tables.
+2. **Unnatural units and languages** — people eat _2 rotis_ and _1 katori dal_ and speak Hindi, Tamil, Punjabi, Bengali, or Hinglish, not English gram tables.
 3. **Opaque AI writes** — chatbots either hallucinate macros or silently overwrite logs without confirmation.
 
 Noeur pairs a **730-dish offline Indian food catalogue** with **7 Sarvam AI integrations** behind an authenticated Cloudflare Worker so users can log by voice, text, barcode, nutrition label, or PDF diet plan — and approve every write before it hits Firestore.
@@ -44,13 +45,13 @@ Noeur pairs a **730-dish offline Indian food catalogue** with **7 Sarvam AI inte
 
 ## What Makes Noeur Different
 
-| Differentiator | How it actually works |
-| --- | --- |
-| **730 research-backed Indian dishes** | Derived from the [Indian Nutrient Databank (INDB)](https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-) (Shukla et al., 2024; ICMR–NIN IFCT 2017). Rows failing energy/macro or density checks are dropped. |
-| **Native Indian portions** | Reads *katori*, *roti*, *bowl*, *piece*, *chapati*, *idli*, and *glass* and converts to grams on-device before counting (`src/lib/portion.ts`). |
-| **10 Indian languages (+ English/Hinglish)** | Dictation, translation, and spoken replies across Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Urdu, Malayalam, and Punjabi (`src/lib/voice-languages.ts`). |
-| **Offline-first food catalogue** | Instant zero-network search over all 730 dishes on-device; Open Food Facts queries live as a secondary source for packaged goods and barcodes. |
-| **Confirmation-based AI actions** | The assistant may only *propose* at most one structured action per turn. Meals, water, weights, sleep, and targets are written only after an explicit tap. |
+| Differentiator                               | How it actually works                                                                                                                                                                                                   |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **730 research-backed Indian dishes**        | Derived from the [Indian Nutrient Databank (INDB)](https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-) (Shukla et al., 2024; ICMR–NIN IFCT 2017). Rows failing energy/macro or density checks are dropped. |
+| **Native Indian portions**                   | Reads _katori_, _roti_, _bowl_, _piece_, _chapati_, _idli_, and _glass_ and converts to grams on-device before counting (`src/lib/portion.ts`).                                                                         |
+| **10 Indian languages (+ English/Hinglish)** | Dictation, translation, and spoken replies across Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Urdu, Malayalam, and Punjabi (`src/lib/voice-languages.ts`).                                               |
+| **Offline-first food catalogue**             | Instant zero-network search over all 730 dishes on-device; Open Food Facts queries live as a secondary source for packaged goods and barcodes.                                                                          |
+| **Confirmation-based AI actions**            | The assistant may only _propose_ at most one structured action per turn. Meals, water, weights, sleep, and targets are written only after an explicit tap.                                                              |
 
 ---
 
@@ -108,15 +109,15 @@ flowchart LR
     DOC --> APP
 ```
 
-| # | Sarvam Product | Model ID | Worker Route | Product Value |
-| --- | --- | --- | --- | --- |
-| 1 | **Saaras** | `saaras:v4` | `POST /v1/voice/transcribe` | Code-mixed Indian speech recognition biased with **43 dish keyterms** (*dal tadka*, *paneer butter masala*, *masala dosa*, *katori*, etc.). Groq fallback. |
-| 2 | **Mayura** | `mayura:v1` | `POST /v1/translate` | `modern-colloquial` translation across 11 Indian languages for Malayalam & Punjabi dictation absent from on-device ML Kit. |
-| 3 | **Sarvam Prism** | `sarvam-prism` | `POST /v1/decisions` + auto-triage | Runs via `/v2/systemone` on every text turn to detect missing portion sizes or ambiguous items before proposing a log action. |
-| 4 | **Sarvam 105B** | `sarvam-105b` | `POST /v1/assistant`, `/v2/assistant` | Primary text assistant grounded in today's logs, targets, and active plan. Proposes structured actions in JSON/tool-schema format. |
-| 5 | **Token Factory** | `glm5.3-flash` | Inside `completeText()` | Secondary open-weight text lane behind `sarvam-105b` before falling back to Groq or Cloudflare Workers AI. |
-| 6 | **Bulbul** | `bulbul:v4-flash` | `POST /v1/voice/speak` | Synthesizes base64 MP3 replies with per-language personas (`en-IN`, `hi-IN`, `bn-IN`, `gu-IN`, `kn-IN`, `mr-IN`, `pa-IN`, `ta-IN`, `te-IN`; defaults for `ml-IN`, `od-IN`). |
-| 7 | **Document AI** | `sarvam-vision` | `POST /v1/document/extract` | Async extract + poll (`/doc-ai/v1/job/extract`) for structured nutrition labels and PDF diet plans. |
+| #   | Sarvam Product    | Model ID          | Worker Route                          | Product Value                                                                                                                                                               |
+| --- | ----------------- | ----------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Saaras**        | `saaras:v4`       | `POST /v1/voice/transcribe`           | Code-mixed Indian speech recognition biased with **43 dish keyterms** (_dal tadka_, _paneer butter masala_, _masala dosa_, _katori_, etc.). Groq fallback.                  |
+| 2   | **Mayura**        | `mayura:v1`       | `POST /v1/translate`                  | `modern-colloquial` translation across 11 Indian languages for Malayalam & Punjabi dictation absent from on-device ML Kit.                                                  |
+| 3   | **Sarvam Prism**  | `sarvam-prism`    | `POST /v1/decisions` + auto-triage    | Runs via `/v2/systemone` on every text turn to detect missing portion sizes or ambiguous items before proposing a log action.                                               |
+| 4   | **Sarvam 105B**   | `sarvam-105b`     | `POST /v1/assistant`, `/v2/assistant` | Primary text assistant grounded in today's logs, targets, and active plan. Proposes structured actions in JSON/tool-schema format.                                          |
+| 5   | **Token Factory** | `glm5.3-flash`    | Inside `completeText()`               | Secondary open-weight text lane behind `sarvam-105b` before falling back to Groq or Cloudflare Workers AI.                                                                  |
+| 6   | **Bulbul**        | `bulbul:v4-flash` | `POST /v1/voice/speak`                | Synthesizes base64 MP3 replies with per-language personas (`en-IN`, `hi-IN`, `bn-IN`, `gu-IN`, `kn-IN`, `mr-IN`, `pa-IN`, `ta-IN`, `te-IN`; defaults for `ml-IN`, `od-IN`). |
+| 7   | **Document AI**   | `sarvam-vision`   | `POST /v1/document/extract`           | Async extract + poll (`/doc-ai/v1/job/extract`) for structured nutrition labels and PDF diet plans.                                                                         |
 
 ### Key End-to-End Flows
 
@@ -146,6 +147,7 @@ flowchart LR
 ```
 
 Detailed references live in [`docs/`](docs/):
+
 - [docs/architecture.md](docs/architecture.md) — full directory tree, Firestore schema, security model, INDB & formula credits.
 - [docs/api.md](docs/api.md) — every Worker route, payload contract, and Open Food Facts endpoints.
 - [docs/deployment.md](docs/deployment.md) — EAS build profiles, Worker secrets, release pipeline, and APK SHA-256.
@@ -155,9 +157,9 @@ Detailed references live in [`docs/`](docs/):
 ## <img src="images/icons/start.svg" width="18" height="18" valign="middle"/> &nbsp; 3-Minute Judge Walkthrough
 
 1. **Install the APK** from [noeur.apk (v1.0.0-hackathon)](https://github.com/io-PEAK/noeur-sarvam/releases/download/v1.0.0-hackathon/noeur.apk) — Android only, no Play Store required.
-2. **Search offline** — Open **Food**, search *dal*, *paneer*, or *dosa*, and filter by native serving unit (*bowl*, *roti*, *idli*). Zero network needed.
-3. **Log by voice or orb** — Open **Ask Noeur**, tap the blue waveform button, and say *"2 roti aur 1 katori dal lunch mein log karo"* or ask in Hindi, Punjabi, or Tamil. Approve the proposal card before it writes.
-4. **Test ambiguity (Prism)** — Say *"log paneer"* without a quantity; **Sarvam Prism** flags the missing portion so the assistant asks instead of guessing.
+2. **Search offline** — Open **Food**, search _dal_, _paneer_, or _dosa_, and filter by native serving unit (_bowl_, _roti_, _idli_). Zero network needed.
+3. **Log by voice or orb** — Open **Ask Noeur**, tap the blue waveform button, and say _"2 roti aur 1 katori dal lunch mein log karo"_ or ask in Hindi, Punjabi, or Tamil. Approve the proposal card before it writes.
+4. **Test ambiguity (Prism)** — Say _"log paneer"_ without a quantity; **Sarvam Prism** flags the missing portion so the assistant asks instead of guessing.
 5. **Scan a label or import a PDF** — Attach a packaged-food label photo or a PDF diet plan from the chat composer to run **Sarvam Document AI** (`sarvam-vision`).
 
 ---
@@ -166,13 +168,13 @@ Detailed references live in [`docs/`](docs/):
 
 Noeur computes daily targets on-device from the user's own stats rather than opaque heuristics:
 
-| Metric | Formula / Source |
-| --- | --- |
-| **Indian dish macros** | [INDB (Shukla et al., 2024)](https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-) — 730 prepared recipes after sanity filtering against ICMR–NIN IFCT 2017 |
-| **Resting energy (BMR)** | Mifflin & St Jeor (1990), scaled by activity level and goal deficit/surplus |
-| **Protein target** | ~1.6 g/kg baseline (Morton et al., 2018); higher in a calorie deficit (Helms et al., 2014) |
-| **Carbohydrate floor** | 130 g/day glucose baseline (IOM Dietary Reference Intakes, 2005) |
-| **Packaged goods** | Live [Open Food Facts](https://world.openfoodfacts.org) queries (ODbL); independent of the offline catalogue |
+| Metric                   | Formula / Source                                                                                                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Indian dish macros**   | [INDB (Shukla et al., 2024)](https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-) — 730 prepared recipes after sanity filtering against ICMR–NIN IFCT 2017 |
+| **Resting energy (BMR)** | Mifflin & St Jeor (1990), scaled by activity level and goal deficit/surplus                                                                                            |
+| **Protein target**       | ~1.6 g/kg baseline (Morton et al., 2018); higher in a calorie deficit (Helms et al., 2014)                                                                             |
+| **Carbohydrate floor**   | 130 g/day glucose baseline (IOM Dietary Reference Intakes, 2005)                                                                                                       |
+| **Packaged goods**       | Live [Open Food Facts](https://world.openfoodfacts.org) queries (ODbL); independent of the offline catalogue                                                           |
 
 Full citations and dataset filtering notes are in [docs/architecture.md](docs/architecture.md#data-sources--credits).
 
@@ -211,13 +213,13 @@ Coverage spans `portion`, `plan-parser`, `plan-text`, `meal-windows`, `meal-item
 
 ### Release Verification
 
-| Field | Value |
-| --- | --- |
-| **GitHub Release** | [`v1.0.0-hackathon`](https://github.com/io-PEAK/noeur-sarvam/releases/tag/v1.0.0-hackathon) |
-| **Direct APK URL** | `https://github.com/io-PEAK/noeur-sarvam/releases/download/v1.0.0-hackathon/noeur.apk` |
-| **EAS Source Build** | Android `preview` · `v1.2.0` (build `4`) · commit `f088eef6` |
-| **Size / HTTP Check** | 204 MB (`214025136` bytes) · verified public `HTTP/2 200` |
-| **SHA-256** | `dca8714aa802f790bf9489d3df020eba1082115fe24029591c2ff84e2f3f854b` |
+| Field                 | Value                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| **GitHub Release**    | [`v1.0.0-hackathon`](https://github.com/io-PEAK/noeur-sarvam/releases/tag/v1.0.0-hackathon) |
+| **Direct APK URL**    | `https://github.com/io-PEAK/noeur-sarvam/releases/download/v1.0.0-hackathon/noeur.apk`      |
+| **EAS Source Build**  | Android `preview` · `v1.2.0` (build `4`) · commit `f088eef6`                                |
+| **Size / HTTP Check** | 204 MB (`214025136` bytes) · verified public `HTTP/2 200`                                   |
+| **SHA-256**           | `dca8714aa802f790bf9489d3df020eba1082115fe24029591c2ff84e2f3f854b`                          |
 
 ---
 
@@ -227,16 +229,6 @@ Coverage spans `portion`, `plan-parser`, `plan-text`, `meal-windows`, `meal-item
 - **Verified requests** — the Worker validates Firebase RS256 ID tokens (`aud`, `iss`, `exp`), body caps, and response shapes on every route.
 - **Owner-scoped data** — `firestore.rules` locks every path under `users/{uid}` to the authenticated owner; day totals are derived on-device.
 - **Ephemeral chat** — threads stay on-device per account, expire after 24 hours, and never persist uploaded photos.
-
----
-
-## Honest Limitations
-
-- **Preview APK snapshot** — The published `v1.0.0-hackathon` APK (`noeur.apk`, `v1.2.0` build `4`, 204 MB) was built from the latest successful EAS preview build (`f088eef6`). Recent Worker changes (`sarvam-prism` auto-triage, `sarvam-vision`, `glm5.3-flash`) live in `worker/` and require deploying the Worker with `SARVAM_API_KEY`.
-- **Android-first** — iOS is not signed for release yet; the codebase is cross-platform, but distribution targets Android.
-- **Photos bypass Sarvam chat** — Image-only plate estimation still routes to the vision-capable fallback lane (`Groq` / `Workers AI`), while nutrition labels and PDF diet plans use **Sarvam Document AI** (`sarvam-vision`).
-- **Estimates, not medical advice** — Targets follow Mifflin-St Jeor and published sports-nutrition ranges for healthy adults; Open Food Facts is queried directly as a third-party source and can fail independently of the 730 offline dishes.
-- **Hardware testing scope** — Barcode lookup, photo estimation accuracy, and OEM notification timing have not been verified across every Android skin.
 
 ---
 
