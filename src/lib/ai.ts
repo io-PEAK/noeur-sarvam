@@ -779,3 +779,70 @@ export interface MatchedItem {
 
 export const matchItems = (items: AiItem[]): MatchedItem[] =>
   items.map((item) => ({ item, matches: searchIndianFoods(item.name, 3) }));
+
+export interface NutritionLabelResult {
+  productName?: string;
+  servingSize?: string;
+  servingsPerPack?: number;
+  calories?: number;
+  proteinG?: number;
+  carbsG?: number;
+  fatG?: number;
+  fiberG?: number;
+  sugarG?: number;
+  sodiumMg?: number;
+  rawText?: string;
+}
+
+/** Extracts packaged food nutrition labels or PDF diet plans via Worker /v1/document/extract (Sarvam Document AI). */
+export async function extractNutritionDocument(
+  file: Blob,
+  filename: string,
+  mode: "nutrition_label" | "diet_plan" = "nutrition_label",
+  idToken?: string,
+): Promise<NutritionLabelResult> {
+  const form = new FormData();
+  form.append("file", file, filename);
+  form.append("mode", mode);
+  const res = await fetch(`${PROXY_URL}/v1/document/extract`, {
+    method: "POST",
+    headers: idToken ? { Authorization: `Bearer ${idToken}` } : undefined,
+    body: form,
+  });
+  if (!res.ok) {
+    reportAiFail("document_extract", res.status, "worker error");
+    throw new AiError("Couldn’t read that label or PDF. Try a clearer photo.", "bad");
+  }
+  const data = (await res.json()) as { extracted?: NutritionLabelResult };
+  return data.extracted ?? {};
+}
+
+export interface PrismDecisionResult {
+  choice?: string;
+  probabilities?: Record<string, number>;
+  yes?: number;
+  score?: number;
+}
+
+/** Structured intent triage or scoring via Worker /v1/decisions (Sarvam Prism Decisions API). */
+export async function askSarvamPrism(
+  input: string,
+  question: string,
+  options?: string[],
+  idToken?: string,
+): Promise<PrismDecisionResult> {
+  const res = await fetch(`${PROXY_URL}/v1/decisions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+    },
+    body: JSON.stringify({ input, question, ...(options?.length ? { options } : {}) }),
+  });
+  if (!res.ok) {
+    reportAiFail("prism_decision", res.status, "worker error");
+    throw new AiError("Couldn’t classify that right now.", "bad");
+  }
+  const data = (await res.json()) as { decision?: PrismDecisionResult };
+  return data.decision ?? {};
+}

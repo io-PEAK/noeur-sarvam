@@ -215,13 +215,16 @@ export async function callSarvamPrism(
   options?: string[],
 ): Promise<PrismDecision> {
   if (!env.SARVAM_API_KEY) throw new Error("no sarvam key");
-  const body: Record<string, unknown> = {
+  const body = {
     model: SARVAM_MODELS.prism,
-    input,
-    question,
-    ...(options?.length ? { options } : {}),
+    state: input,
+    questions: {
+      decision: options?.length
+        ? { type: "choice", instructions: question, options }
+        : { type: "noul", instructions: question },
+    },
   };
-  const res = await fetchFn(`${SARVAM_BASE}/v2/decisions`, {
+  const res = await fetchFn(`${SARVAM_BASE}/v2/systemone`, {
     method: "POST",
     headers: {
       "api-subscription-key": env.SARVAM_API_KEY,
@@ -230,7 +233,16 @@ export async function callSarvamPrism(
     body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`sarvam prism ${res.status}`);
-  return (await res.json()) as PrismDecision;
+  const data = (await res.json()) as {
+    answers?: { decision?: { type?: string; noul?: number; choice?: string; probabilities?: Record<string, number>; score?: number } };
+  };
+  const ans = data.answers?.decision;
+  return {
+    choice: ans?.choice,
+    probabilities: ans?.probabilities,
+    yes: ans?.noul,
+    score: ans?.score,
+  };
 }
 
 export interface NutritionLabelExtraction {
@@ -257,30 +269,67 @@ export async function extractDocumentSarvam(
   if (!env.SARVAM_API_KEY) throw new Error("no sarvam key");
   const form = new FormData();
   form.append("file", file, file.name || "label.jpg");
-  form.append("model", SARVAM_MODELS.document);
+  form.append("language", "en-IN");
   form.append(
     "schema",
     mode === "nutrition_label"
       ? JSON.stringify({
-          productName: "string",
-          servingSize: "string",
-          servingsPerPack: "number",
-          calories: "number",
-          proteinG: "number",
-          carbsG: "number",
-          fatG: "number",
-          fiberG: "number",
-          sugarG: "number",
-          sodiumMg: "number",
+          type: "object",
+          properties: {
+            productName: { type: "string", description: "Product name on the nutrition label" },
+            servingSize: { type: "string", description: "Serving size text" },
+            servingsPerPack: { type: "number", description: "Number of servings per pack" },
+            calories: { type: "number", description: "Calories (kcal) per serving" },
+            proteinG: { type: "number", description: "Protein in grams per serving" },
+            carbsG: { type: "number", description: "Carbohydrates in grams per serving" },
+            fatG: { type: "number", description: "Total fat in grams per serving" },
+            fiberG: { type: "number", description: "Dietary fiber in grams per serving" },
+            sugarG: { type: "number", description: "Total sugars in grams per serving" },
+            sodiumMg: { type: "number", description: "Sodium in milligrams per serving" },
+          },
         })
-      : JSON.stringify({ rawText: "string" }),
+      : JSON.stringify({
+          type: "object",
+          properties: {
+            rawText: { type: "string", description: "Extracted daily meal plan and macros text" },
+          },
+        }),
   );
-  const res = await fetchFn(`${SARVAM_BASE}/doc-digitization/extract`, {
+  const res = await fetchFn(`${SARVAM_BASE}/doc-ai/v1/job/extract`, {
     method: "POST",
     headers: { "api-subscription-key": env.SARVAM_API_KEY },
     body: form,
   });
   if (!res.ok) throw new Error(`sarvam document ${res.status}`);
-  const data = (await res.json()) as { extracted?: NutritionLabelExtraction } & NutritionLabelExtraction;
-  return data.extracted ?? data;
+  const start = (await res.json()) as {
+    job_id?: string;
+    status?: string;
+    result?: NutritionLabelExtraction;
+    extracted?: NutritionLabelExtraction;
+  };
+  if (start.result) return start.result;
+  if (start.extracted) return start.extracted;
+  if (!start.job_id) throw new Error("sarvam document missing job_id");
+
+  // Async job: poll status briefly until completed, then fetch /results.
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await new Promise((r) => setTimeout(r, 750));
+    const stRes = await fetchFn(`${SARVAM_BASE}/doc-ai/v1/job/${start.job_id}/status`, {
+      headers: { "api-subscription-key": env.SARVAM_API_KEY },
+    });
+    if (!stRes.ok) continue;
+    const st = (await stRes.json()) as { status?: string };
+    if (st.status === "failed" || st.status === "rejected") {
+      throw new Error(`sarvam document job ${st.status}`);
+    }
+    if (st.status === "completed" || st.status === "partially_completed") {
+      const rRes = await fetchFn(`${SARVAM_BASE}/doc-ai/v1/job/${start.job_id}/results`, {
+        headers: { "api-subscription-key": env.SARVAM_API_KEY },
+      });
+      if (!rRes.ok) throw new Error(`sarvam document results ${rRes.status}`);
+      const rData = (await rRes.json()) as { result?: NutritionLabelExtraction };
+      return rData.result ?? {};
+    }
+  }
+  throw new Error("sarvam document timeout");
 }

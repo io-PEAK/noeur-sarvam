@@ -310,8 +310,28 @@ async function completeText(
   body: InBody,
 ): Promise<{ raw: string; provider: "sarvam" | "groq" | "cf" }> {
   if (env.SARVAM_API_KEY && photosOf(body).length === 0) {
+    const lastUser = [...body.messages].reverse().find((m) => m.role === "user")?.text ?? "";
+    let triageHint = "";
+    if (lastUser.trim()) {
+      try {
+        const prism = await callSarvamPrism(
+          env,
+          deps.fetch,
+          lastUser,
+          "Does this message need clarification (e.g. missing portion size or ambiguous item) before logging an action?",
+        );
+        if (typeof prism.yes === "number") {
+          triageHint =
+            prism.yes >= 0.65
+              ? "\n\n[Prism triage: high likelihood clarification is needed before proposing a log action.]"
+              : "\n\n[Prism triage: message appears clear enough to answer or propose an action directly.]";
+        }
+      } catch (e) {
+        console.warn("sarvam prism triage failed", e instanceof Error ? e.message : e);
+      }
+    }
     const msgs = [
-      { role: "system", content: `${SYSTEM}\n\n${languageDirective(body)}` },
+      { role: "system", content: `${SYSTEM}\n\n${languageDirective(body)}${triageHint}` },
       ...body.messages.map((m) => ({ role: m.role, content: m.text })),
     ];
     try {
