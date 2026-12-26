@@ -24,7 +24,6 @@ import { useAppTheme } from "@/theme/theme-context";
 export type AiStage = "reviewing" | "thinking" | "clarifying" | "responding";
 
 /** Labels only ever move forward, in this order. */
-const STAGE_AT: AiStage[] = ["reviewing", "thinking", "clarifying", "responding"];
 const STAGE_RANK: Record<AiStage, number> = { reviewing: 0, thinking: 1, clarifying: 2, responding: 3 };
 /** Minimum time a label stays up; faster swaps read as a flicker. */
 const MIN_LABEL_MS = 900;
@@ -332,8 +331,8 @@ export function AiStatus({ state }: { state: AiStage }) {
   useEffect(() => {
     if (!shownSince.current) shownSince.current = Date.now();
     if (STAGE_RANK[state] <= STAGE_RANK[shown]) return;
-    const next = STAGE_AT[STAGE_RANK[shown] + 1];
-    const wait = Math.max(0, MIN_LABEL_MS - (Date.now() - shownSince.current));
+    const next = state;
+    const wait = state === "responding" ? 0 : Math.max(0, MIN_LABEL_MS - (Date.now() - shownSince.current));
     const id = setTimeout(() => {
       shownSince.current = Date.now();
       setShown(next);

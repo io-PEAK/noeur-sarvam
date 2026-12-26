@@ -190,17 +190,26 @@ function PlanPreview({
             </Pressable>
           ) : null}
           {onFitTarget ? (
-            <Pressable
+            <GlassButton
               onPress={onFitTarget}
               hitSlop={{ top: 4, bottom: 4 }}
-              style={[styles.btn, styles.hatch, { borderColor: c.separator }]}
+              style={({ pressed, hovered }) => [
+                styles.btn,
+                styles.hatch,
+                {
+                  backgroundColor: c.accent,
+                  borderWidth: 0,
+                  opacity: pressed ? 0.94 : 1,
+                  transform: [{ scale: pressed ? 0.96 : hovered ? 1.03 : 1 }],
+                },
+              ]}
               accessibilityRole="button"
               accessibilityLabel="Ask the assistant to make this plan fit my goal"
             >
-              <Text style={[styles.btnText, styles.hatchText, { color: c.text }]} numberOfLines={1}>
+              <Text style={[styles.btnText, { color: c.onAccentBlue }]} numberOfLines={1}>
                 Make it fit my target
               </Text>
-            </Pressable>
+            </GlassButton>
           ) : null}
         </View>
       ) : null}
@@ -449,7 +458,7 @@ export function ApprovalCard({
             style={({ pressed, hovered }) => [
               styles.btn,
               {
-                // Apply is the card's only colored button.
+                // Glass-blue fills mark Apply and Make it fit; the rest stay quiet.
                 backgroundColor: applyColor,
                 opacity: pressed ? 0.94 : 1,
                 transform: [{ scale: pressed ? 0.96 : hovered ? 1.03 : 1 }],
@@ -544,8 +553,8 @@ const styles = StyleSheet.create({
   reviewRow: { flexDirection: "row", alignItems: "center", gap: 3, alignSelf: "flex-start", minHeight: 30 },
   reviewText: { fontSize: 13, fontWeight: "700" },
   footnote: { fontSize: 12, lineHeight: 17, fontWeight: "500" },
-  /** The two ways out of a plan that misses the goal: quiet outlines, one row. */
-  hatches: { flexDirection: "row", gap: 8 },
+  /** The two ways out of a plan that misses the goal: full-width pills, one per row. */
+  hatches: { flexDirection: "column", gap: 8 },
   hatch: { flex: 1, borderWidth: StyleSheet.hairlineWidth },
   hatchText: { fontWeight: "600" },
 

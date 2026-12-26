@@ -205,7 +205,9 @@ function disagrees(v: { kcal?: number; protein?: number; carbs?: number; fat?: n
 export function parsePlanText(raw: string, name = "Pasted plan", opts: ParseOptions = {}): ParseResult {
   const plan = emptyPlan(name, "pasted");
   const skipped: string[] = [];
-  const lines = raw.split(/\r?\n/);
+  // Extracted file text joins slots with semicolons on one line; split them back out.
+  const normalized = raw.replace(/;\s*(?=(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Breakfast|Lunch|Snack|Snacks|Dinner)\b)/gi, "\n");
+  const lines = normalized.split(/\r?\n/);
   /** The document's opening heading is the plan's title, not a line that failed to place. */
   const title = clean(lines.find((l) => l.trim()) ?? "");
   const seq = { n: 0 };

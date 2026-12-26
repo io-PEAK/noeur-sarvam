@@ -670,29 +670,33 @@ function Body({
   }));
   /** Photos picked but not sent yet; they ride in the composer as thumbnails. */
   const [shots, setShots] = useState<Shot[]>([]);
+  const [document, setDocument] = useState<{ name: string; text: string; truncated?: boolean; loading?: boolean } | null>(null);
+  /** In-flight plan extraction a send can await instead of racing the chip. */
+  const documentLoad = useRef<{ promise: Promise<string>; resolve: (t: string) => void; reject: (e: unknown) => void } | null>(null);
+  const documentSeq = useRef(0);
+  /** Chip fill 0→1 while a plan extracts; holds near-full until the text lands. */
+  const docProgress = useRef(new RNAnimated.Value(0)).current;
+  const docFillOpacity = useRef(new RNAnimated.Value(0)).current;
+  const docAnim = useRef<ReturnType<typeof RNAnimated.timing> | null>(null);
   /** Shrinks still running, keyed by shot id. A send during a thumbnail spin waits here for the bytes. */
   const prepares = useRef(new Map<string, Promise<string>>());
   /** Shot ids already handed to a send, so a late prepare failure doesn't add a second error. */
   const consumed = useRef(new Set<string>());
-  /**
-   * Composer photo row height, eased open and shut; the row stays mounted at 0 so its thumbnails
-   * stay visible while closing. RN's JS driver: height is a layout prop, so the row and composer
-   * settle in one Yoga pass.
-   */
+  /** Attachment row stays mounted at height 0 so previews settle while closing. */
   const shotRowIn = useRef(new RNAnimated.Value(0)).current;
-  const shotsOpen = shots.length > 0;
+  const attachmentsOpen = shots.length > 0 || !!document;
   useEffect(() => {
     if (reduce) {
-      shotRowIn.setValue(shotsOpen ? SHOT_ROW_HEIGHT : 0);
+      shotRowIn.setValue(attachmentsOpen ? SHOT_ROW_HEIGHT : 0);
       return;
     }
     RNAnimated.timing(shotRowIn, {
-      toValue: shotsOpen ? SHOT_ROW_HEIGHT : 0,
-      duration: shotsOpen ? 210 : 180,
+      toValue: attachmentsOpen ? SHOT_ROW_HEIGHT : 0,
+      duration: attachmentsOpen ? 210 : 180,
       easing: RNEasing.out(RNEasing.cubic),
       useNativeDriver: false,
     }).start();
-  }, [reduce, shotsOpen, shotRowIn]);
+  }, [reduce, attachmentsOpen, shotRowIn]);
   const shotRowStyle = React.useMemo(
     () => ({
       height: shotRowIn,
@@ -718,7 +722,6 @@ function Body({
   const [cameraOpen, setCameraOpen] = useState(false);
   /** A sent photo opened full screen, with its sibling photos available to swipe. */
   const [sentViewer, setSentViewer] = useState<{ uris: string[]; index: number } | null>(null);
-  const [document, setDocument] = useState<{ name: string; text: string; truncated?: boolean } | null>(null);
   const abortRef = useRef<(() => void) | null>(null);
   /** Guards re-entry into send() across the same frame; `busy` alone lags a render behind. */
   const busyRef = useRef(false);
@@ -1750,7 +1753,57 @@ function Body({
     [],
   );
 
+  /** Starts the chip fill creeping toward full while extraction runs. */
+  const startDocFill = () => {
+    docAnim.current?.stop();
+    docProgress.setValue(0);
+    docFillOpacity.setValue(0.22);
+    if (reduce) return;
+    docAnim.current = RNAnimated.timing(docProgress, {
+      toValue: 0.85,
+      duration: 9000,
+      easing: RNEasing.out(RNEasing.cubic),
+      useNativeDriver: false,
+    });
+    docAnim.current.start();
+  };
+
+  /** Fills the chip to full and fades the fill out; resolves when the settle ends. */
+  const finishDocFill = () =>
+    new Promise<void>((resolve) => {
+      docAnim.current?.stop();
+      if (reduce) {
+        resolve();
+        return;
+      }
+      RNAnimated.parallel([
+        RNAnimated.timing(docProgress, {
+          toValue: 1,
+          duration: 220,
+          easing: RNEasing.out(RNEasing.cubic),
+          useNativeDriver: false,
+        }),
+        RNAnimated.timing(docFillOpacity, { toValue: 0, duration: 320, useNativeDriver: false }),
+      ]).start(() => resolve());
+    });
+
+  const cancelDocFill = () => {
+    docAnim.current?.stop();
+    docProgress.setValue(0);
+    docFillOpacity.setValue(0);
+  };
+
+  /** Drops the chip and any send waiting on its extraction. */
+  const discardDocument = () => {
+    documentSeq.current += 1;
+    documentLoad.current?.reject(new Error("removed"));
+    documentLoad.current = null;
+    cancelDocFill();
+    setDocument(null);
+  };
+
   const pickPlanFile = async () => {
+    let seq = -1;
     try {
       const DocumentPicker = await import("expo-document-picker");
       const result = await DocumentPicker.getDocumentAsync({
@@ -1761,33 +1814,58 @@ function Body({
       if (result.canceled || !result.assets[0]) return;
       const asset = result.assets[0];
       const lowerName = asset.name.toLowerCase();
-      let text = "";
-      if (lowerName.endsWith(".pdf")) {
-        const res = await fetch(asset.uri);
-        const blob = await res.blob();
-        const extracted = await extractNutritionDocument(blob, asset.name, "diet_plan");
-        text = (extracted.rawText ?? "").trim();
-      } else if (lowerName.endsWith(".txt") || lowerName.endsWith(".md")) {
-        const { File } = await import("expo-file-system");
-        text = await new File(asset.uri).text();
-      } else {
+      const isPdf = lowerName.endsWith(".pdf");
+      if (!isPdf && !lowerName.endsWith(".txt") && !lowerName.endsWith(".md")) {
         push(msg("assistant", "Choose a .txt, .md, or .pdf plan file."));
         return;
       }
+      // Show the chip now; the fill tracks extraction instead of a blank wait.
+      seq = ++documentSeq.current;
+      let resolveLoad!: (t: string) => void;
+      let rejectLoad!: (e: unknown) => void;
+      const promise = new Promise<string>((res, rej) => {
+        resolveLoad = res;
+        rejectLoad = rej;
+      });
+      promise.catch(() => undefined);
+      documentLoad.current = { promise, resolve: resolveLoad, reject: rejectLoad };
+      setDocument({ name: asset.name, text: "", loading: true });
+      startDocFill();
+      let text = "";
+      if (isPdf) {
+        const res = await fetch(asset.uri);
+        const blob = await res.blob();
+        const extracted = await extractNutritionDocument(blob, asset.name, "diet_plan", (await getIdToken()) ?? undefined);
+        text = (extracted.rawText ?? "").trim();
+      } else {
+        const { File } = await import("expo-file-system");
+        text = await new File(asset.uri).text();
+      }
+      if (documentSeq.current !== seq) return;
       if (!text.trim()) {
+        discardDocument();
         push(msg("assistant", "That file is empty. Choose a plan with meals or workouts in it."));
         return;
       }
-      // Long plans are cut to what the model can take in one go — a week that silently loses its
-      // last days would look like a parsing bug, so the chip says so out loud.
+      // Long plans are cut to what the model can take in one go.
+      const sliced = text.slice(0, PLAN_TEXT_LIMIT);
+      await finishDocFill();
+      if (documentSeq.current !== seq) return;
       setDocument({
         name: asset.name,
-        text: text.slice(0, PLAN_TEXT_LIMIT),
+        text: sliced,
         truncated: text.length > PLAN_TEXT_LIMIT,
       });
+      documentLoad.current?.resolve(sliced);
+      documentLoad.current = null;
       setShots([]);
       haptics.light();
     } catch {
+      if (seq >= 0 && documentSeq.current !== seq) return;
+      documentLoad.current?.reject(new Error("open failed"));
+      documentLoad.current = null;
+      cancelDocFill();
+      setDocument(null);
       push(msg("assistant", "I couldn’t open that file. Choose a plain text, Markdown, or PDF plan."));
     }
   };
@@ -1796,28 +1874,8 @@ function Body({
   const extractLabelFromShot = async (shot: Shot) => {
     const res = await fetch(shot.uri);
     const blob = await res.blob();
-    return extractNutritionDocument(blob, "nutrition-label.jpg", "nutrition_label");
+    return extractNutritionDocument(blob, "nutrition-label.jpg", "nutrition_label", (await getIdToken()) ?? undefined);
   };
-
-  /** Formats extracted nutrition label fields into a concise confirmation summary. */
-  const formatLabelSummary = (extracted: {
-    productName?: string;
-    servingSize?: string;
-    calories?: number;
-    proteinG?: number;
-    carbsG?: number;
-    fatG?: number;
-  }) =>
-    [
-      extracted.productName || "Packaged food",
-      extracted.servingSize ? `(${extracted.servingSize})` : null,
-      extracted.calories != null ? `${Math.round(extracted.calories)} kcal` : null,
-      extracted.proteinG != null ? `P ${extracted.proteinG}g` : null,
-      extracted.carbsG != null ? `C ${extracted.carbsG}g` : null,
-      extracted.fatG != null ? `F ${extracted.fatG}g` : null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
 
   /** Classifies a Document AI result as a label, uncertain, or not a label. */
   const classifyLabelResult = (extracted: {
@@ -1886,8 +1944,21 @@ function Body({
     // would read the same stale `busy` and send the message twice.
     if (busyRef.current) return null;
     if (quotaResetAt !== null) return null;
-    if (!clean && !shots.length && !attachedText) return null;
+    if (!clean && !shots.length && !attachedText && !documentLoad.current) return null;
     busyRef.current = true;
+    const pendingDoc = documentLoad.current;
+    if (pendingDoc) {
+      try {
+        attachedText = await pendingDoc.promise;
+      } catch {
+        attachedText = undefined;
+      }
+      if (documentLoad.current === pendingDoc) documentLoad.current = null;
+    }
+    if (!clean && !shots.length && !attachedText) {
+      busyRef.current = false;
+      return null;
+    }
     haptics.light();
     // Photos without text are sent without a caption; a generated caption would look
     // user-authored.
@@ -1957,8 +2028,8 @@ function Body({
         answerLocally(clean);
         return null;
       }
-      // Route single-photo attachments automatically: explicit label hints go straight to
-      // Document AI; otherwise try Document AI unless the caption clearly describes a plated meal.
+      // Detected label values ride along in the request; the assistant answers in-flow.
+      let labelContext = "";
       if (!attachedText && shots.length === 1) {
         const lower = clean.toLowerCase();
         const labelHint =
@@ -1971,33 +2042,24 @@ function Body({
         if (labelHint || !foodHint) {
           try {
             const extracted = await extractLabelFromShot(shots[0]);
-            const kind = classifyLabelResult(extracted);
-            if (kind === "label" || labelHint) {
-              const summary = formatLabelSummary(extracted);
-              setInput(`Log ${summary}`);
-              const replyText =
-                kind === "label"
-                  ? `Read nutrition label: ${summary}. Review or edit the message below, then send to confirm logging.`
-                  : `I read what I could from that label: ${summary}. Please double-check the numbers below and edit before sending.`;
-              push(msg("assistant", replyText));
-              haptics.light();
-              return null;
-            }
-            if (kind === "uncertain") {
-              push(
-                msg(
-                  "assistant",
-                  "I’m not sure if that’s a nutrition label or a photo of your food. Reply with “label” to scan the nutrition facts or “meal” to estimate what’s on the plate.",
-                ),
-              );
-              return null;
+            if (classifyLabelResult(extracted) === "label") {
+              const bits = [
+                extracted.productName ? `product: ${extracted.productName}` : null,
+                extracted.servingSize ? `serving: ${extracted.servingSize}` : null,
+                extracted.calories != null ? `${Math.round(extracted.calories)} kcal` : null,
+                extracted.proteinG != null ? `protein ${extracted.proteinG}g` : null,
+                extracted.carbsG != null ? `carbs ${extracted.carbsG}g` : null,
+                extracted.fatG != null ? `fat ${extracted.fatG}g` : null,
+                extracted.fiberG != null ? `fiber ${extracted.fiberG}g` : null,
+                extracted.sugarG != null ? `sugar ${extracted.sugarG}g` : null,
+                extracted.sodiumMg != null ? `sodium ${extracted.sodiumMg}mg` : null,
+              ].filter(Boolean);
+              if (bits.length) {
+                labelContext = `\n\n[The attached photo is a nutrition label. Extracted values: ${bits.join(", ")}. Use these exact numbers in your answer and any log proposal.]`;
+              }
             }
           } catch {
-            if (labelHint) {
-              push(msg("assistant", "I couldn’t read that nutrition label. Try a clearer photo."));
-              return null;
-            }
-            // Fall through to the food photo pipeline on non-label failures.
+            // Vision lane still sees the photo; a failed scan never blocks the reply.
           }
         }
       }
@@ -2045,9 +2107,9 @@ function Body({
         ? "\n\nThe user is adding more photos of the meal they already sent. Treat every photo as one meal: combine the new dishes with the ones you identified earlier and give one combined answer, not a separate meal."
         : "";
       const requestText = attachedText
-        ? `${dayContext}\n\n${clean || "Please read and import this plan."}\n\nAttached file: ${document?.name ?? "plan file"}\n\n${attachedText}`
-        : `${dayContext}\n\n${clean || "What’s in this photo? Tell me what I’m eating and how it fits today."}${plateNote}`;
-      const history = [...messages, { ...userMsg, text: requestText }].map((m) => {
+        ? `${dayContext}\n\n${clean || "Please read and import this plan."}\n\nAttached file: plan text\n\nThe plan is pasted below as plain text in this message, not a file you need to open. Import it exactly as written using the plan action and never say you cannot read files.\n\n${attachedText}`
+        : `${dayContext}\n\n${clean || "What’s in this photo? Tell me what I’m eating and how it fits today."}${plateNote}${labelContext}`;
+      const history = [...messages.slice(-11), { ...userMsg, text: requestText }].map((m) => {
         if (m.role !== "assistant") return { role: m.role, text: m.text };
         // A marker only when every proposal on the message settled the same way; a mixed
         // message would otherwise claim a state for changes that never happened.
@@ -3249,33 +3311,6 @@ function Body({
           setComposerH((prev) => (Math.abs(prev - h) >= 6 ? h : prev));
         }}
       >
-        {document && !voiceOpen && (
-          <View style={styles.chips}>
-            <View style={[styles.chip, { backgroundColor: c.backgroundElement }]}>
-              <FileText size={16} color={c.blue} />
-              <Text
-                style={[styles.chipName, { color: c.text }]}
-                numberOfLines={1}
-              >
-                {document.name}
-              </Text>
-              <Pressable
-                onPress={() => setDocument(null)}
-                hitSlop={{ top: 4, bottom: 4, left: 8, right: 8 }}
-                accessibilityRole="button"
-                accessibilityLabel="Remove file"
-                style={styles.chipX}
-              >
-                <X size={13} color={c.textTertiary} />
-              </Pressable>
-            </View>
-            {document.truncated ? (
-              <Text style={[styles.chipNote, { color: c.textSecondary }]}>
-                Long plan, only the first part was read.
-              </Text>
-            ) : null}
-          </View>
-        )}
         {quotaResetAt !== null && !voiceOpen && (
           <QuotaNotice
             resetAt={quotaResetAt}
@@ -3296,7 +3331,7 @@ function Body({
             aiOn ? (
               <RNAnimated.View
                 style={[styles.shotClip, shotRowStyle]}
-                pointerEvents={shotsOpen ? "auto" : "none"}
+                pointerEvents={attachmentsOpen ? "auto" : "none"}
               >
                 <View style={styles.shotRow}>
                   {shots.map((s, i) => (
@@ -3314,6 +3349,54 @@ function Body({
                       />
                     </Animated.View>
                   ))}
+                  {document ? (
+                    <Animated.View
+                      key="document"
+                      entering={reduce ? undefined : FadeIn.duration(140)}
+                      style={styles.chipWrap}
+                    >
+                      <View style={[styles.chip, { backgroundColor: c.backgroundElement }]}>
+                        {document.loading && !reduce ? (
+                          <RNAnimated.View
+                            style={[
+                              styles.chipFill,
+                              {
+                                backgroundColor: c.blue,
+                                opacity: docFillOpacity,
+                                width: docProgress.interpolate({
+                                  inputRange: [0, 1],
+                                  outputRange: ["0%", "100%"],
+                                }),
+                              },
+                            ]}
+                          />
+                        ) : null}
+                        <FileText size={16} color={c.blue} />
+                        <View style={styles.chipTexts}>
+                          <Text style={[styles.chipName, { color: c.text }]} numberOfLines={1}>
+                            {document.name}
+                          </Text>
+                          {document.truncated ? (
+                            <Text
+                              style={[styles.chipNote, { color: c.textSecondary }]}
+                              numberOfLines={1}
+                            >
+                              Long plan, only the first part was read.
+                            </Text>
+                          ) : null}
+                        </View>
+                        <Pressable
+                          onPress={discardDocument}
+                          hitSlop={{ top: 4, bottom: 4, left: 8, right: 8 }}
+                          accessibilityRole="button"
+                          accessibilityLabel="Remove file"
+                          style={styles.chipX}
+                        >
+                          <X size={13} color={c.textTertiary} />
+                        </Pressable>
+                      </View>
+                    </Animated.View>
+                  ) : null}
                 </View>
               </RNAnimated.View>
             ) : undefined
@@ -4191,17 +4274,17 @@ const styles = StyleSheet.create({
     zIndex: 14,
     elevation: 14,
   },
-  chips: { flexDirection: "row", gap: 6, paddingBottom: 8, paddingHorizontal: 4 },
   chipNote: { fontSize: 11.5, fontWeight: "600", flexShrink: 1 },
   chip: {
     flexDirection: "row",
     alignItems: "center",
     gap: 7,
-    borderRadius: 8,
-    paddingLeft: 6,
+    borderRadius: 999,
+    paddingLeft: 12,
     paddingRight: 4,
     paddingVertical: 3,
     maxWidth: 220,
+    overflow: "hidden",
   },
   shotClip: { overflow: "hidden" },
   shotRow: {
@@ -4250,6 +4333,9 @@ const styles = StyleSheet.create({
   },
   chipName: { fontSize: 12, fontWeight: "500", flexShrink: 1 },
   chipX: { width: 30, height: 40, alignItems: "center", justifyContent: "center" },
+  chipWrap: { alignSelf: "center" },
+  chipTexts: { flexShrink: 1 },
+  chipFill: { position: "absolute", left: 0, top: 0, bottom: 0 },
   jumpWrap: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   jumpBtn: {
     width: 40,
