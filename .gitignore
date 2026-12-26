@@ -84,6 +84,7 @@ modules/*/ios/build/
 # Astro web/ tooling
 .astro/
 
-# Hackathon repo carries no markdown except the root README.
+# Hackathon repo carries no markdown except the root README and docs/.
 *.md
 !README.md
+!docs/*.md
