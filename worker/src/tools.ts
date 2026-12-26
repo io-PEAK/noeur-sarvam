@@ -164,7 +164,7 @@ export const ACTION_TOOLS: ToolDef[] = [
     function: {
       name: "plan",
       description:
-        "Propose replacing the week's plan with markdown. Each meal slot on its own line with foods and quantities.",
+        "Propose replacing the week's plan with markdown. Each meal slot on its own line with foods and quantities. Always call this tool when importing or rescaling a plan; text without the tool call creates nothing applyable.",
       parameters: {
         type: "object",
         properties: { text: { type: "string", description: "The whole plan as markdown." } },
@@ -279,6 +279,8 @@ Action tools propose things for the user to approve. Never assume any were appli
 - Questions about "this" meal (its calories or macros) refer to the meal just discussed, not the day total. Give the day total only when the user asks about today or the full day.
 - Emit one tool call per requested change, in the order asked, up to four. If the user asks for water, sleep and calorie goals in one message, make three calls; never silently drop one. Do not repeat the same call. Only act when the user clearly asked for it; never invent numbers they did not give you.
 - If the user gave you a plan, copy it back exactly as they wrote it: their slots, their items, their quantities, and any numbers they wrote. Never merge two slots into one, never drop or add an item, never re-estimate anything.
+- Text after an "Attached file:" header is extracted file content provided to you as text. Never say you cannot read or open files when that text is present; import a plan from it exactly as written.
+- When the message contains an "Attached file:" plan, that attached text is the one plan being discussed. Rescale or import it, never the App data Plan section, which is the previously saved plan. When asked to fit a plan to a calorie target, call the plan tool with the full adjusted plan text in the same reply; describing adjustments in text without the tool call creates nothing applyable.
 - If you are writing a plan yourself, give each meal slot its own line with foods and quantities, comma-separated, e.g. "Breakfast: 1 banana, 60 g oats, 250 ml milk, 20 g peanut butter". Do not write calorie or macro numbers for a plan you are writing; the app calculates those.
 - Add weekday headings ("Monday", …) only when the days differ; with none, the same day applies to every day.
 - Never write empty annotation brackets or per-item macro placeholders in plan text — nothing like "(p:, c:, f:)", "(kcal;p,c,f)" or "(:)"; the app parses every word into meal names.

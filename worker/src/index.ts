@@ -138,6 +138,9 @@ Actions, each exactly matching its shape:
   Do not write calorie or macro numbers for a plan you are writing — the app calculates those.
   Add weekday headings ("Monday", …) only when the days differ; with none, the same day applies
   to every day.
+- Text after an "Attached file:" header is extracted file content provided to you as text. Never say you cannot read or open files when that text is present; import a plan from it exactly as written.
+- When asked to fit or rescale a plan to a calorie target, always include the plan action with the full rescaled plan text. A text-only reply that says to tap Apply is wrong because the app shows no card for it.
+- When the message contains an "Attached file:" plan, that attached text is the one plan being discussed. Rescale or import it, never the App data Plan section, which is the previously saved plan.
 Use "actions": [] for ordinary questions.`;
 
 const DEVANAGARI = /[\u0900-\u097F]/;
@@ -223,6 +226,10 @@ const MAX_IMAGES = 3;
 const photosOf = (body: InBody): string[] =>
   body.images?.length ? body.images : body.imageBase64 ? [body.imageBase64] : [];
 
+/** Over-long messages keep head and tail: the attached plan rides at the tail. */
+const capMessageText = (t: string): string =>
+  t.length <= MAX_TEXT ? t : `${t.slice(0, MAX_TEXT / 2)}\n\n[... middle omitted ...]\n\n${t.slice(-MAX_TEXT / 2)}`;
+
 function validate(body: unknown): InBody | string {
   if (!body || typeof body !== "object") return "bad body";
   const b = body as Partial<InBody>;
@@ -230,7 +237,7 @@ function validate(body: unknown): InBody | string {
   const messages: InMessage[] = [];
   for (const m of b.messages) {
     if (!m || (m.role !== "user" && m.role !== "assistant") || typeof m.text !== "string") return "bad message";
-    messages.push({ role: m.role, text: m.text.slice(0, MAX_TEXT) });
+    messages.push({ role: m.role, text: capMessageText(m.text) });
   }
   if (messages[messages.length - 1].role !== "user") return "last message must be from user";
   if (b.imageBase64 !== undefined && (typeof b.imageBase64 !== "string" || !/^[A-Za-z0-9+/=]+$/.test(b.imageBase64))) return "bad image";
@@ -1314,6 +1321,8 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
         "/v1/voice/speak",
         "/v1/translate",
         "/v1/label",
+        "/v1/document/extract",
+        "/v1/decisions",
       ],
     };
     if (req.method === "HEAD") return new Response(null, { status: 200 });
@@ -1326,6 +1335,8 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
   const v2 = streamingV2 || url.pathname === "/v2/assistant";
   const translate = url.pathname === "/v1/translate";
   const label = url.pathname === "/v1/label";
+  const documentExtract = url.pathname === "/v1/document/extract";
+  const decisions = url.pathname === "/v1/decisions";
   if (
     !voice &&
     !speak &&
@@ -1333,6 +1344,8 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
     !v2 &&
     !translate &&
     !label &&
+    !documentExtract &&
+    !decisions &&
     url.pathname !== "/v1/assistant"
   ) {
     return json({ error: "not found" }, 404);
