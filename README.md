@@ -11,6 +11,8 @@
   <p>
     <a href="https://github.com/io-PEAK/noeur-sarvam/releases/download/v1.0.0-hackathon/noeur.apk"><b>Download Android APK (v1.0.0-hackathon)</b></a>
     &nbsp;·&nbsp;
+    <a href="https://github.com/io-PEAK/noeur-sarvam/releases/download/v1.2.0-preview/noeur-preview.apk"><b>Download Preview APK (v1.2.0)</b></a>
+    &nbsp;·&nbsp;
     <a href="https://drive.google.com/file/d/1M5UP1kbFz-cJMA2HRJWJZH2pX2XH-wdc/view?usp=drive_link"><b>Watch Demo Video</b></a>
     &nbsp;·&nbsp;
     <a href="https://github.com/io-PEAK/noeur-sarvam/releases/tag/v1.0.0-hackathon">Release Notes</a>
@@ -209,7 +211,7 @@ Detailed references live in [`docs/`](docs/):
 6. **Dictate in a search field** — In a plan editor's meal/exercise search or **Food** search, tap the compact mic and say _"paneer tikka, um, one bowl, no sorry, half bowl"_; **Dictate** returns clean editable text, with **Saaras** as fallback.
 7. **Talk live and voice-edit a plan** — From the chat menu open **Talk live** for a real-time **Voice Agents** call, or tap the floating orb in a diet/workout editor and say _"make Wednesday's lunch 2 roti and dal"_ — the draft changes live, destructive changes need an Allow tap, and nothing saves until you tap Save. (Needs a current dev build and a configured agent; see Reproducible Setup below.)
 8. **Follow the workout coach** — Press play on a workout card: the coach walks set by set with a rest timer and **Bulbul** spoken cues, offline **Content Studio** guided audio in your language, and a **Talk to coach** live call.
-9. **Generate the weekly report** — In **Analyze** (week view), tap "Make my weekly report", consent to sharing weekly aggregates, and the **Cowork** agent writes your report. Steps 6–9 need a current build, not the `v1.0.0-hackathon` APK (steps 1–5 run in it).
+9. **Generate the weekly report** — In **Analyze** (week view), tap "Make my weekly report", consent to sharing weekly aggregates, and the **Cowork** agent writes your report. Use the preview APK (`v1.2.0-preview`, linked above) for steps 6–9; the `v1.0.0-hackathon` APK covers steps 1–5.
 
 ---
 
@@ -279,6 +281,9 @@ Coverage spans `portion`, `plan-parser`, `plan-text`, `meal-windows`, `meal-item
 | **EAS Source Build**  | Android `preview` · `v1.2.0` (build `4`) · commit `f088eef6`                                |
 | **Size / HTTP Check** | 204 MB (`214025136` bytes) · verified public `HTTP/2 200`                                   |
 | **SHA-256**           | `dca8714aa802f790bf9489d3df020eba1082115fe24029591c2ff84e2f3f854b`                          |
+| **Preview Release**   | [`v1.2.0-preview`](https://github.com/io-PEAK/noeur-sarvam/releases/tag/v1.2.0-preview) · `noeur-preview.apk` (228666496 bytes) |
+| **Expo Preview Build**| [`6c8c1267-0c95-4e63-9291-c78663e9e1ec`](https://expo.dev/accounts/shivamm.nagar/projects/noeur/builds/6c8c1267-0c95-4e63-9291-c78663e9e1ec) · Android `preview` · `v1.2.0` (build `4`) · recorded commit `4ecd9ab` |
+| **Preview SHA-256**   | `27b837c44001af832c930bb0cb68d3f0a6570b1523f7bef1579d8c6cfdb163ae`                          |
 
 ---
 
