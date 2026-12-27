@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
@@ -45,6 +45,29 @@ export interface EditorVoiceOrbProps {
 
 /** Calling / listening reads green; errors stay muted. */
 const VOICE_GREEN = "#4ADE80";
+
+/** Reveal one more caption word every this many ms, like live subtitles. */
+const CAPTION_WORD_MS = 130;
+
+/** Shows the agent's words one at a time while it speaks. Remount (key) when the text changes. */
+function StreamingCaption({ text }: { text: string }) {
+  const { colors: c } = useAppTheme();
+  const reduce = useReduceMotion();
+  const words = useMemo(() => text.split(/\s+/).filter(Boolean), [text]);
+  const [shown, setShown] = useState(reduce ? words.length : 0);
+
+  useEffect(() => {
+    if (reduce || shown >= words.length) return;
+    const t = setTimeout(() => setShown((n) => n + 1), CAPTION_WORD_MS);
+    return () => clearTimeout(t);
+  }, [reduce, shown, words.length]);
+
+  return (
+    <Text numberOfLines={3} style={[styles.caption, { color: c.textSecondary }]} accessibilityLabel={text}>
+      {words.slice(0, Math.max(1, shown)).join(" ")}
+    </Text>
+  );
+}
 
 const CALL_START_SOUND = require("../../assets/sounds/call-start.mp3");
 const CALL_END_SOUND = require("../../assets/sounds/call-end.mp3");
@@ -236,12 +259,8 @@ export function EditorVoiceOrb(props: EditorVoiceOrbProps) {
           >
             <GeneratingOrb size={216} state={orbState(props.agentState, working)} colors={VOICE_AGENT_ORB_COLORS} />
           </Pressable>
+          {props.transcript ? <StreamingCaption key={props.transcript} text={props.transcript} /> : null}
         </View>
-        {props.transcript ? (
-          <Text numberOfLines={2} style={[styles.transcript, { color: c.textSecondary }]}>
-            {props.transcript}
-          </Text>
-        ) : null}
         {props.confirmation ? (
           <View style={[styles.confirmCard, { backgroundColor: c.surfaceElevated, borderColor: c.separator }]}>
             <ConfirmRow confirmation={props.confirmation} onDecide={props.onDecideConfirmation} />
@@ -336,7 +355,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: "600", letterSpacing: -0.3 },
   statusWrap: { marginTop: 8, alignItems: "center" },
   orbWrap: { flex: 1, alignItems: "center", justifyContent: "center" },
-  transcript: { fontSize: 14, fontWeight: "500", lineHeight: 19, textAlign: "center", marginBottom: 14 },
+  caption: { maxWidth: 320, marginTop: 32, fontSize: 16, fontWeight: "500", lineHeight: 22, textAlign: "center" },
   confirmCard: { width: "100%", borderWidth: StyleSheet.hairlineWidth, borderRadius: 20, padding: 12, marginBottom: 14 },
   overlayControls: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 8 },
   round: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },

@@ -219,6 +219,7 @@ export function usePlanEditorVoice(args: {
       exerciseResultsRef.current.length ? `Exercise search showing: ${exerciseResultsRef.current.slice(0, 8).map((n, k) => `${k + 1}. ${n}`).join(", ")}.` : "",
       lastActionRef.current ? `Last action: ${lastActionRef.current}.` : "",
       `Undo steps available: ${undoStack.current.length}.`,
+      `The user is already inside the ${mode === "diet" ? "meal" : "workout"} editor with the assistant open — make changes with the editor tools; never tell them to open the editor.`,
       "Draft only: nothing is saved until the user taps Save.",
     ].filter(Boolean).join(" ");
   }, [mode]);
