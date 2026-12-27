@@ -199,11 +199,18 @@ const VOICE_MAX_BYTES = 2_000_000;
 /** Build and send the transcription request. A recording saved to disk (file:// URI) rides
  *  Expo's fetch as a real File blob, since plain RN fetch can die mid-upload; web blobs keep the
  *  platform FormData path. Dynamic imports keep the node test runner off Expo's runtime. */
-async function sendVoice(uri: string, token: string, languageCode?: string): Promise<Response> {
-  const url = `${PROXY_URL}/v1/voice/transcribe`;
+async function sendVoice(
+  uri: string,
+  token: string,
+  languageCode?: string,
+  path = "/v1/voice/transcribe",
+  context?: string,
+): Promise<Response> {
+  const url = `${PROXY_URL}${path}`;
   const headers = { authorization: `Bearer ${token}` };
   const form = new FormData();
   if (languageCode) form.append("language_code", languageCode);
+  if (context?.trim()) form.append("context", context.trim().slice(0, 4000));
   if (uri.startsWith("file:")) {
     const { File } = await import("expo-file-system");
     const note = new File(uri);
@@ -219,11 +226,13 @@ async function sendVoice(uri: string, token: string, languageCode?: string): Pro
   return fetch(url, { method: "POST", headers, body: form });
 }
 
-export async function transcribeVoice(
+async function transcribeVia(
   uri: string,
   getToken: () => Promise<string | null>,
   languageCode?: string,
-): Promise<string> {
+  path = "/v1/voice/transcribe",
+  context?: string,
+): Promise<{ text: string; provider: string }> {
   if (!PROXY_URL) throw new AiError("Voice input isn’t available in this version.", "off");
   const token = await getToken();
   if (!token) throw new AiError("Sign in to use voice input.", "auth");
@@ -234,7 +243,7 @@ export async function transcribeVoice(
   // clean retry is free for the user. Two dead attempts means reachability, not luck.
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      res = await sendVoice(uri, token, languageCode);
+      res = await sendVoice(uri, token, languageCode, path, context);
       break;
     } catch (error) {
       // The verifier's own verdicts (didn't save, too long, sign in) shouldn't be retried
@@ -253,13 +262,188 @@ export async function transcribeVoice(
     reportAiFail("voice", res.status);
     throw new AiError("Voice transcription failed. Try again.", "bad");
   }
-  const body = (await res.json()) as { text?: unknown };
+  const body = (await res.json()) as { text?: unknown; provider?: unknown };
   if (typeof body.text !== "string") {
     throw new AiError("Voice transcription failed. Try again.", "bad");
   }
   // An empty string is the model saying the clip held no speech, not a failure: the composer
   // knows whether it has live words to fall back on.
-  return body.text.trim();
+  return { text: body.text.trim(), provider: typeof body.provider === "string" ? body.provider : "unknown" };
+}
+
+export async function transcribeVoice(
+  uri: string,
+  getToken: () => Promise<string | null>,
+  languageCode?: string,
+): Promise<string> {
+  return (await transcribeVia(uri, getToken, languageCode)).text;
+}
+
+/** Dictate-first transcription: finished text with fillers removed; the worker falls back to Saaras. */
+export async function dictateVoice(
+  uri: string,
+  getToken: () => Promise<string | null>,
+  languageCode?: string,
+  context?: string,
+): Promise<{ text: string; provider: string }> {
+  return transcribeVia(uri, getToken, languageCode, "/v1/voice/dictate", context);
+}
+
+export interface WorkerFeatures {
+  dictate: boolean;
+  coworkReport: boolean;
+  voiceAgent: boolean;
+  /** Session-scoped editor voice bridge (Durable Object + shared tool secret) is configured. */
+  editorVoice: boolean;
+}
+
+let featuresPromise: Promise<WorkerFeatures> | null = null;
+
+/** Public capability flags from the worker health route; probed once per app session. */
+export function fetchWorkerFeatures(): Promise<WorkerFeatures> {
+  featuresPromise ??= (async () => {
+    const off: WorkerFeatures = { dictate: false, coworkReport: false, voiceAgent: false, editorVoice: false };
+    if (!PROXY_URL) return off;
+    try {
+      const res = await fetch(`${PROXY_URL}/health`);
+      if (!res.ok) return off;
+      const body = (await res.json()) as { features?: Partial<WorkerFeatures> };
+      return {
+        dictate: body.features?.dictate === true,
+        coworkReport: body.features?.coworkReport === true,
+        voiceAgent: body.features?.voiceAgent === true,
+        editorVoice: body.features?.editorVoice === true,
+      };
+    } catch {
+      return off;
+    }
+  })();
+  return featuresPromise;
+}
+
+/** Base URL the Voice Agents SDK fetches signed session URLs from; the worker holds the agent key. */
+export const voiceAgentProxyBase = (): string => `${PROXY_URL}/v1/voice-agent/`;
+
+/** Creates a bridge session bound to this account and editor draft; the agent never sees the uid. */
+export async function createEditorBridgeSession(
+  mode: "diet" | "workout",
+  draftBinding: string,
+  getToken: () => Promise<string | null>,
+): Promise<string> {
+  if (!PROXY_URL) throw new AiError("Live editing isn’t available in this version.", "off");
+  const token = await getToken();
+  if (!token) throw new AiError("Sign in to edit by voice.", "auth");
+  let res: Response;
+  try {
+    res = await fetch(`${PROXY_URL}/v1/voice-agent/session`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ mode, draftBinding }),
+    });
+  } catch {
+    throw new AiError("Couldn’t reach live editing. Check your connection.", "network");
+  }
+  if (res.status === 401) throw new AiError("Please sign in again.", "auth");
+  if (!res.ok) throw new AiError("Live editing isn’t switched on yet.", "bad");
+  const body = (await res.json()) as { sessionId?: unknown };
+  if (typeof body.sessionId !== "string" || !body.sessionId) throw new AiError("Live editing couldn’t start. Try again.", "bad");
+  return body.sessionId;
+}
+
+export interface BridgePendingAction {
+  actionId: string;
+  tool: string;
+  args: Record<string, unknown>;
+}
+
+/** The oldest queued editor action for this session, or null when the agent is idle. */
+export async function pollEditorActions(
+  sessionId: string,
+  getToken: () => Promise<string | null>,
+): Promise<BridgePendingAction | null> {
+  const token = await getToken();
+  if (!token) return null;
+  try {
+    const res = await fetch(`${PROXY_URL}/v1/voice-agent/actions?sessionId=${encodeURIComponent(sessionId)}`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { action?: BridgePendingAction | null };
+    const a = body.action;
+    if (!a || typeof a.actionId !== "string" || typeof a.tool !== "string" || !a.args || typeof a.args !== "object") return null;
+    return a;
+  } catch {
+    return null;
+  }
+}
+
+/** Reports one executed (or refused) editor action back to the waiting agent tool call. */
+export async function postEditorActionResult(
+  sessionId: string,
+  actionId: string,
+  result: { ok: boolean; message: string; needsConfirmation?: boolean; confirmationId?: string; preview?: string },
+  getToken: () => Promise<string | null>,
+): Promise<void> {
+  const token = await getToken();
+  if (!token) return;
+  try {
+    await fetch(`${PROXY_URL}/v1/voice-agent/actions/result`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ sessionId, actionId, result }),
+    });
+  } catch {
+    /* the agent tool call times out and reports failure; the draft stays untouched */
+  }
+}
+
+/** Ends a bridge session; called when the editor closes so permissions die with it. */
+export async function endEditorBridgeSession(
+  sessionId: string,
+  getToken: () => Promise<string | null>,
+): Promise<void> {
+  const token = await getToken();
+  if (!token) return;
+  try {
+    await fetch(`${PROXY_URL}/v1/voice-agent/session/end`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ sessionId }),
+    });
+  } catch {
+    /* expiry clears it server-side */
+  }
+}
+
+/** One Cowork weekly report from validated aggregates; consent must be explicit for every call. */
+export async function fetchWeeklyReport(
+  summary: import("@/lib/weekly-report").WeeklySummary,
+  getToken: () => Promise<string | null>,
+  signal?: AbortSignal,
+): Promise<string> {
+  if (!PROXY_URL) throw new AiError("Weekly reports aren’t available in this version.", "off");
+  const token = await getToken();
+  if (!token) throw new AiError("Sign in to make a weekly report.", "auth");
+  let res: Response;
+  try {
+    res = await fetch(`${PROXY_URL}/v1/analyze/weekly-report`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ consent: true, summary }),
+      signal,
+    });
+  } catch (e) {
+    if ((e as Error)?.name === "AbortError") throw e;
+    throw new AiError("Couldn’t reach weekly reports. Check your connection.", "network");
+  }
+  if (res.status === 401) throw new AiError("Please sign in again.", "auth");
+  if (res.status === 429) throw await quotaOrBusy(res, "That’s all 10 weekly reports for today.", "Weekly reports are busy right now.");
+  if (!res.ok) throw new AiError("Weekly reports aren’t switched on yet.", "bad");
+  const body = (await res.json()) as { report?: unknown };
+  if (typeof body.report !== "string" || !body.report.trim()) {
+    throw new AiError("The weekly report came back empty. Try again.", "bad");
+  }
+  return body.report.trim();
 }
 
 /** One finished phrase of dictation, translated to English by the worker. Separate from the

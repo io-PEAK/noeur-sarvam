@@ -50,6 +50,7 @@ import { ClipViewport, PAGE_RADIUS } from "@/components/ui/clip-viewport";
 import { FoodImage } from "@/components/ui/food-image";
 import { Screen } from "@/components/ui/screen";
 import { SearchEmpty } from "@/components/ui/search-empty";
+import { DictateMicButton } from "@/components/ui/dictate-mic-button";
 import { Sheet } from "@/components/ui/sheet";
 import { PickSurface } from "@/components/ui/pick-surface";
 import { setDockSelection } from "@/components/dock-selection";
@@ -1915,6 +1916,14 @@ export default function FoodScreen() {
               autoCorrect={false}
               returnKeyType="search"
               style={[styles.searchInput, { color: c.text }]}
+            />
+            <DictateMicButton
+              contextNames={POPULAR.map((f) => f.name)}
+              accessibilityLabel="Dictate a food to search"
+              onText={(text) => {
+                onQueryChange(text);
+                if (!searchActive) setSearchMode(true);
+              }}
             />
             {query.length > 0 && !searchClosing ? (
               <Pressable

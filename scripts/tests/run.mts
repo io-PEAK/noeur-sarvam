@@ -38,3 +38,6 @@ await import("./entrance-clock.test.mts");
 await import("./overlay-lifecycle.test.mts");
 await import("./dock-hold.test.mts");
 await import("./composer-menu.test.mts");
+await import("./sarvam-new-products.test.mts");
+await import("./editor-security.test.mts");
+await import("./workout-coach.test.mts");

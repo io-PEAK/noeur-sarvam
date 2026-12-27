@@ -417,7 +417,7 @@ assert.equal(ipRefused.status, 429, "the handler reads cf-connecting-ip");
 assert.equal(JSON.parse(await ipRefused.text()).retryAfter > 0, true);
 assert.equal(takeIpToken("198.51.100.8", "assistant", ipNow), 0, "another IP keeps its own bucket");
 
-// Voice lane: three notes a minute, separate from text. The mock's chat-shaped reply fails audio
+// Voice lane: five notes a minute, separate from text. The mock's chat-shaped reply fails audio
 // parsing, so an allowed note returns 503 and a refused one 429.
 const voiceStatus = async (uid: string, size: number) =>
   (
@@ -438,7 +438,9 @@ const voiceStatus = async (uid: string, size: number) =>
 assert.equal(await voiceStatus("rl-voice", 100), 503);
 assert.equal(await voiceStatus("rl-voice", 100), 503);
 assert.equal(await voiceStatus("rl-voice", 100), 503);
-assert.equal(await voiceStatus("rl-voice", 100), 429, "a fourth voice note waits for the next minute");
+assert.equal(await voiceStatus("rl-voice", 100), 503);
+assert.equal(await voiceStatus("rl-voice", 100), 503);
+assert.equal(await voiceStatus("rl-voice", 100), 429, "a sixth voice note waits for the next minute");
 // Oversized audio is refused after the pace check but before any upstream call.
 assert.equal(await voiceStatus("rl-size", 2_000_001), 413);
 assert.equal(await voiceStatus("rl-size2", 2_000_000), 503, "exactly 2 MB still passes the cap");
@@ -857,7 +859,7 @@ r = await handle(
   sttDeps,
 );
 assert.equal(r.status, 200);
-assert.deepEqual(await r.json(), { text: "dal tadka and 2 roti" });
+assert.deepEqual(await r.json(), { text: "dal tadka and 2 roti", provider: "saaras" });
 assert.equal(sarvamSttUrl, "https://api.sarvam.ai/speech-to-text");
 assert.equal(sarvamSttKey, "sk-test");
 assert.equal(sarvamSttMode, "codemix", "transcript stays in the spoken language");
@@ -879,7 +881,7 @@ r = await handle(
   sttFallbackDeps,
 );
 assert.equal(r.status, 200);
-assert.deepEqual(await r.json(), { text: "fallback words" });
+assert.deepEqual(await r.json(), { text: "fallback words", provider: "groq" });
 
 // Sarvam Mayura lane: Punjabi source is named, the model rides the request.
 let mayuraBody: any = null;

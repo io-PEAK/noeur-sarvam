@@ -457,7 +457,7 @@ const DayBody = React.memo(function DayBody({ dateKey }: { dateKey: string }) {
       {day?.workout && workoutItems.length > 0 ? (
         <WorkoutCard
           title={workoutTitle}
-          subtitle={workoutProgress.complete ? "All done, nice work" : "Tick each exercise as you finish it"}
+          subtitle={workoutProgress.complete ? "All done, nice work" : ""}
           items={workoutItems.map((item, i) => {
             const done = ticks[dateKey]?.exercises.includes(item.id) ?? false;
             return {

@@ -28,6 +28,24 @@ npx wrangler secret put GROQ_API_KEY
 npx wrangler deploy
 ```
 
+`COWORK_AGENT_ID` is a plain var in `wrangler.toml` (agent id, not a secret). Voice Agents
+adds `SARVAM_VOICE_AGENT_API_KEY` (secret) plus `VOICE_AGENT_ORG_ID` /
+`VOICE_AGENT_WORKSPACE_ID` / `VOICE_AGENT_APP_ID` vars — see docs/voice-agents-setup.md.
+
+The voice-editor bridge adds one more secret and a Durable Object binding:
+
+```bash
+openssl rand -hex 32                      # the shared tool secret
+npx wrangler secret put VA_EDITOR_SECRET  # same value as the dashboard tool credential
+npx wrangler deploy                       # creates EditorBridgeDO (migration tag v1)
+```
+
+`wrangler.toml` already declares the `EDITOR_BRIDGE` Durable Object binding and the
+`DAY_LIMIT_BRIDGE` daily cap (default 60 sessions per account). The editor voice orb stays hidden
+until `GET /health` reports `features.editorVoice: true` and `features.voiceAgent: true`. The
+dashboard API tools are configured with the Genie prompt in
+[docs/voice-agents-genie-tools.md](voice-agents-genie-tools.md).
+
 Configure the mobile app to point at your deployed Worker in `.env`:
 
 ```env

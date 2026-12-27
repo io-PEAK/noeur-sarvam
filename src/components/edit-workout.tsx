@@ -1,19 +1,20 @@
 import { GlassFace } from "@/components/ui/card";
 import { WorkoutSide as StandardWorkoutSide } from "./edit-workout.standard";
 import { GlassButton } from "@/components/ui/glass-button";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "@/components/ui/app-text";
 import { BedDouble, Bookmark, Dumbbell, Pencil, Plus, Search, Trash2, X } from "lucide-react-native";
 import Animated, { FadeIn, LinearTransition, SlideInLeft, SlideOutLeft } from "react-native-reanimated";
 import { ExerciseImage } from "@/components/ui/exercise-image";
+import { DictateMicButton } from "@/components/ui/dictate-mic-button";
 import { PlanLens } from "@/components/ui/liquid-glass";
 import { Toggle } from "@/components/ui/toggle";
 import { useReduceMotion } from "@/components/ui/ai-status";
 import { useAppTheme } from "@/theme/theme-context";
 import { newId, type PlanDay, type PlanExercise, type PlanWorkout } from "@/data/plan";
 import { searchExercises } from "@/data/exercise-library";
-import { workoutItems, groupLabel } from "@/lib/workout-items";
+import { workoutItems, groupLabel, exerciseLabel, splitSetsReps, setsRepsDetails } from "@/lib/workout-items";
 import { haptics } from "@/lib/haptics";
 import type { DayHandle } from "@/lib/week-draft";
 import { dismissKeyboard } from "@/hooks/use-keyboard-height";
@@ -25,41 +26,16 @@ interface WorkoutSideProps {
   dayIndex: number;
   handle: DayHandle;
   onUndo: (message: string, action?: () => void) => void;
-}
-
-function exerciseLabel(text: string) {
-  const separator = text.indexOf(":");
-  if (separator < 0) return { name: text, details: "" };
-  const name = text.slice(0, separator).trim();
-  const details = text.slice(separator + 1).trim();
-  return details ? { name, details } : { name: text, details: "" };
+  /** Voice editor: prefill the exercise search or briefly highlight an exercise. */
+  voiceExerciseQuery?: { text: string; nonce: number } | null;
+  voiceHighlight?: { day: number; text: string; nonce: number } | null;
+  onExerciseResultsChange?: (names: string[]) => void;
 }
 
 function formatExerciseDetails(details: string) {
   return details.replace(/\s*[x×]\s*/gi, " × ").replace(/(\d)-(?=\d)/g, "$1–");
 }
 
-/** Sets and reps read from details written as "3 × 12", "3 sets" or "12 reps". */
-function splitSetsReps(details: string) {
-  const text = details.trim();
-  const pair = /^(\d+)\s*(?:sets?\s*(?:of\s*|[×x✕]\s*)|[×x✕]\s*)(\S.*)$/i.exec(text);
-  if (pair) return { sets: pair[1], reps: pair[2].trim(), matched: true };
-  const sets = /^(\d+)\s*sets?$/i.exec(text);
-  if (sets) return { sets: sets[1], reps: "", matched: true };
-  const reps = /^([\d.\s–-]+)\s*reps?$/i.exec(text);
-  if (reps) return { sets: "", reps: reps[1].trim(), matched: true };
-  return { sets: "", reps: "", matched: false };
-}
-
-/** The details line for a sets/reps pair: "3 × 12", "3 sets" or "12 reps". */
-function setsRepsDetails(sets: string, reps: string) {
-  const s = sets.trim();
-  const r = reps.trim();
-  if (s && r) return `${s} × ${r}`;
-  if (s) return `${s} sets`;
-  if (r) return `${r} reps`;
-  return "";
-}
 
 interface ExerciseDraft {
   id: string;
@@ -71,7 +47,7 @@ interface ExerciseDraft {
 }
 
 /** The Workout side: the current session as an editable list, or a rest day. */
-function GlassWorkoutSide({ day, dayIndex, handle, onUndo }: WorkoutSideProps) {
+function GlassWorkoutSide({ day, dayIndex, handle, onUndo, voiceExerciseQuery, voiceHighlight, onExerciseResultsChange }: WorkoutSideProps) {
   const { colors: c } = useAppTheme();
   const light = c.mode === "light";
   const lightGlass = c.glass && light;
@@ -84,6 +60,12 @@ function GlassWorkoutSide({ day, dayIndex, handle, onUndo }: WorkoutSideProps) {
   const [editing, setEditing] = useState<ExerciseDraft | null>(null);
   const [focusedField, setFocusedField] = useState<"name" | "sets" | "reps" | null>(null);
   const [newExercise, setNewExercise] = useState("");
+  const lastVoiceQueryNonce = useRef(0);
+  useEffect(() => {
+    if (!voiceExerciseQuery || voiceExerciseQuery.nonce === lastVoiceQueryNonce.current) return;
+    lastVoiceQueryNonce.current = voiceExerciseQuery.nonce;
+    setNewExercise(voiceExerciseQuery.text);
+  }, [voiceExerciseQuery]);
   const [editingTitle, setEditingTitle] = useState(false);
   const reduce = useReduceMotion();
   // Row restored by Undo slides in from the left; cleared once it has landed.
@@ -93,6 +75,27 @@ function GlassWorkoutSide({ day, dayIndex, handle, onUndo }: WorkoutSideProps) {
     () => (exerciseQuery.length >= 2 ? searchExercises(exerciseQuery, 24) : []),
     [exerciseQuery],
   );
+
+  // Keep the voice agent's view of the displayed results in sync with manual typing too.
+  useEffect(() => {
+    onExerciseResultsChange?.(exerciseResults.map((e) => e.name));
+  }, [exerciseResults, onExerciseResultsChange]);
+
+  const [glowId, setGlowId] = useState<{ id: string; nonce: number } | null>(null);
+  useEffect(() => {
+    if (!voiceHighlight) return;
+    const needle = voiceHighlight.text.toLowerCase();
+    const hit = exercises.find((e) => e.text.toLowerCase() === needle || e.text.toLowerCase().includes(needle) || exerciseLabel(e.text).name.toLowerCase().includes(needle));
+    if (!hit) return;
+    const show = setTimeout(() => setGlowId({ id: hit.id, nonce: voiceHighlight.nonce }), 0);
+    const hide = setTimeout(() => setGlowId((g) => (g?.nonce === voiceHighlight.nonce ? null : g)), 1800);
+    return () => {
+      clearTimeout(show);
+      clearTimeout(hide);
+    };
+  }, [voiceHighlight]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const dictateNames = useMemo(() => exercises.map((e) => exerciseLabel(e.text).name), [exercises]);
 
   const setWorkout = (next: PlanWorkout | undefined) => handle.update((d) => ({ ...d, workout: next }));
 
@@ -214,7 +217,7 @@ function GlassWorkoutSide({ day, dayIndex, handle, onUndo }: WorkoutSideProps) {
         {workout ? (
           <>
             {/* Editable title. */}
-            <View style={[styles.titleRow, { backgroundColor: lightGlass ? c.surface : "#213331", borderColor: c.hairline }, glassPanel]}>
+            <View style={[styles.titleRow, { backgroundColor: lightGlass ? c.surface : editorSurface, borderColor: c.hairline }, glassPanel]}>
               {lightGlass && <GlassFace radius={Radius.group} />}
               <View style={[styles.planMark, { backgroundColor: c.backgroundElement }]}>
                 <PlanLens />
@@ -238,7 +241,10 @@ function GlassWorkoutSide({ day, dayIndex, handle, onUndo }: WorkoutSideProps) {
                         exercises: exs.map((e) => (updateGroup ? { ...e, group: v.trim() || undefined } : e)),
                       });
                     }}
-                    onBlur={() => setEditingTitle(false)}
+                    onBlur={() => {
+                      dismissKeyboard();
+                      setEditingTitle(false);
+                    }}
                     onSubmitEditing={() => {
                       dismissKeyboard();
                       setEditingTitle(false);
@@ -266,19 +272,34 @@ function GlassWorkoutSide({ day, dayIndex, handle, onUndo }: WorkoutSideProps) {
                   </Pressable>
                 )}
               </Animated.View>
-              <Pressable
-                onPress={() => {
-                  if (editingTitle) dismissKeyboard();
-                  setEditingTitle((v) => !v);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={editingTitle ? "Close title editing" : "Edit workout title"}
-                hitSlop={8}
-                style={({ pressed }) => [styles.editTitle, { opacity: pressed ? 0.7 : 1 }]}
-              >
-                <PlanLens />
-                <Pencil size={15} color={c.textSecondary} />
-              </Pressable>
+              {editingTitle ? (
+                <View style={styles.editTitle}>
+                  <GlassButton
+                    onPress={() => {
+                      dismissKeyboard();
+                      setEditingTitle(false);
+                    }}
+                    focusable={false}
+                    accessibilityRole="button"
+                    accessibilityLabel="Cancel title editing"
+                    hitSlop={8}
+                    style={({ pressed }) => [styles.searchClear, { opacity: pressed ? 0.75 : 1 }]}
+                  >
+                    <X size={10} color={c.onAccentBlue} strokeWidth={2.7} />
+                  </GlassButton>
+                </View>
+              ) : (
+                <Pressable
+                  onPress={() => setEditingTitle(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Edit workout title"
+                  hitSlop={8}
+                  style={({ pressed }) => [styles.editTitle, { opacity: pressed ? 0.7 : 1 }]}
+                >
+                  <PlanLens />
+                  <Pencil size={15} color={c.textSecondary} />
+                </Pressable>
+              )}
             </View>
   
             {/* Add an exercise. */}
@@ -297,11 +318,16 @@ function GlassWorkoutSide({ day, dayIndex, handle, onUndo }: WorkoutSideProps) {
                       if (exerciseResults.length) addExerciseText(exerciseResults[0].name);
                       else addExercise();
                     }}
-                    placeholder="Search or add an exercise"
+                    placeholder="Search"
                     placeholderTextColor={c.textSecondary}
                     accessibilityLabel="Search or add an exercise"
                     returnKeyType="done"
                     style={[styles.addInput, { color: c.text }]}
+                  />
+                  <DictateMicButton
+                    contextNames={dictateNames}
+                    accessibilityLabel="Dictate an exercise"
+                    onText={(text) => setNewExercise(text)}
                   />
                   {newExercise ? (
                     <GlassButton
@@ -436,7 +462,11 @@ function GlassWorkoutSide({ day, dayIndex, handle, onUndo }: WorkoutSideProps) {
                           layout={reduce ? undefined : LinearTransition.duration(240)}
                           entering={!reduce && restoredId === e.id ? SlideInLeft.duration(260) : undefined}
                           exiting={reduce ? undefined : SlideOutLeft.duration(240)}
-                          style={[styles.exRow, { borderColor: c.separator }]}
+                          style={[
+                            styles.exRow,
+                            { borderColor: c.separator },
+                            glowId?.id === e.id && { backgroundColor: c.accentSoft, borderRadius: 14 },
+                          ]}
                         >
                           {active ? (
                             <>

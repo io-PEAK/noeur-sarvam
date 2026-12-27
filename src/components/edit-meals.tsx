@@ -21,6 +21,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { FoodImage } from "@/components/ui/food-image";
+import { DictateMicButton } from "@/components/ui/dictate-mic-button";
 import { useReduceMotion } from "@/components/ui/ai-status";
 import { useAppTheme } from "@/theme/theme-context";
 import { Radius, POPOVER_SHADOW, type ThemeColors } from "@/constants/theme";
@@ -154,13 +155,29 @@ interface MealsSideProps {
   onUndo: (message: string, action?: () => void) => void;
   /** Long-pressing a food hands it to the page, which owns the move sheet and its weeks. */
   onMoveFood?: (slot: Slot, index: number) => void;
+  /** Voice editor: switch to a meal slot, prefill the search, or briefly highlight a row. */
+  voiceSlotRequest?: { slot: Slot; nonce: number } | null;
+  voiceFoodQuery?: { text: string; slot: Slot; nonce: number } | null;
+  voiceHighlight?: { day: number; slot?: Slot; text: string; nonce: number } | null;
+  onSlotChange?: (slot: Slot) => void;
+  onFoodResultsChange?: (names: string[]) => void;
 }
 
 /**
  * Meals side of the day editor: a four-way meal navigator over one form card. Only the
  * active meal is mounted; the form slides in from the capsule's direction.
  */
-function GlassMealsSide({ day, handle, onUndo, onMoveFood }: MealsSideProps) {
+function GlassMealsSide({
+  day,
+  handle,
+  onUndo,
+  onMoveFood,
+  voiceSlotRequest,
+  voiceFoodQuery,
+  voiceHighlight,
+  onSlotChange,
+  onFoodResultsChange,
+}: MealsSideProps) {
   const { colors: c } = useAppTheme();
   const reduce = useReducedMotion();
   const [active, setActive] = useState<Slot>("Breakfast");
@@ -180,8 +197,29 @@ function GlassMealsSide({ day, handle, onUndo, onMoveFood }: MealsSideProps) {
     if (slot === active) return;
     setDirection(SLOTS.indexOf(slot) > index ? 1 : -1);
     setActive(slot);
+    onSlotChange?.(slot);
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   };
+
+  // Voice navigation: the agent asked for another meal slot.
+  const lastSlotNonce = useRef(0);
+  useEffect(() => {
+    if (!voiceSlotRequest || voiceSlotRequest.nonce === lastSlotNonce.current) return;
+    lastSlotNonce.current = voiceSlotRequest.nonce;
+    selectMeal(voiceSlotRequest.slot);
+  }, [voiceSlotRequest]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Voice food search: show the query in the active meal's search field.
+  const lastFoodNonce = useRef(0);
+  useEffect(() => {
+    if (!voiceFoodQuery || voiceFoodQuery.nonce === lastFoodNonce.current) return;
+    lastFoodNonce.current = voiceFoodQuery.nonce;
+    selectMeal(voiceFoodQuery.slot);
+  }, [voiceFoodQuery]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const dictateNames = useMemo(() => day.meals.flatMap((m) => splitFoods(m.text)), [day.meals]);
+  const activeHighlight =
+    voiceHighlight && voiceHighlight.slot === active ? { text: voiceHighlight.text, nonce: voiceHighlight.nonce } : null;
 
   const { at, setWidth, pan, select, pillStyle } = useSlotMotion(active, selectMeal, 0);
   const meta = slotMeta(c);
@@ -300,6 +338,9 @@ function GlassMealsSide({ day, handle, onUndo, onMoveFood }: MealsSideProps) {
           slot={active}
           onAddFood={(line) => addLine(active, line)}
           onSearchActiveChange={setSearchResultsActive}
+          externalQuery={voiceFoodQuery && voiceFoodQuery.slot === active ? voiceFoodQuery : null}
+          dictateNames={dictateNames}
+          onResultsChange={onFoodResultsChange}
         />
 
         <ScrollView
@@ -326,6 +367,7 @@ function GlassMealsSide({ day, handle, onUndo, onMoveFood }: MealsSideProps) {
             <MealFoods
               meal={day.meals.find((m) => m.slot === active)}
               restoredKey={restored?.slot === active ? restored.key : null}
+              highlight={activeHighlight}
               onStepFood={(i, delta) => stepFood(active, i, delta)}
               onRemoveFood={(i) => removeFood(active, i)}
               onEditFood={(i, line) => editLine(active, i, line)}
@@ -420,18 +462,29 @@ interface MealSearchProps {
   slot: Slot;
   onAddFood: (line: string) => void;
   onSearchActiveChange: (active: boolean) => void;
+  /** Voice search: the query the agent searched for, shown as if typed. */
+  externalQuery?: { text: string; nonce: number } | null;
+  dictateNames?: readonly string[];
+  onResultsChange?: (names: string[]) => void;
 }
 
 /**
  * The active meal's search. Stays mounted across meal changes so the field and keyboard do
  * not disappear with the outgoing form; a new slot clears the query.
  */
-function MealSearch({ slot, onAddFood, onSearchActiveChange }: MealSearchProps) {
+function MealSearch({ slot, onAddFood, onSearchActiveChange, externalQuery, dictateNames, onResultsChange }: MealSearchProps) {
   const { colors: c } = useAppTheme();
   const meta = slotMeta(c)[slot];
   const [query, setQuery] = useState("");
   const searchRef = useRef<TextInputRef>(null);
   const lastSlot = useRef(slot);
+  const lastExternalNonce = useRef(0);
+
+  useEffect(() => {
+    if (!externalQuery || externalQuery.nonce === lastExternalNonce.current) return;
+    lastExternalNonce.current = externalQuery.nonce;
+    setQuery(externalQuery.text);
+  }, [externalQuery]);
 
   useEffect(() => {
     onSearchActiveChange(query.trim().length >= 2);
@@ -459,6 +512,11 @@ function MealSearch({ slot, onAddFood, onSearchActiveChange }: MealSearchProps) 
     () => (query.trim().length >= 2 ? searchIndianFoods(query, 20) : []),
     [query],
   );
+
+  // Keep the voice agent's view of the displayed results in sync with manual typing too.
+  useEffect(() => {
+    onResultsChange?.(results.map((f) => f.name));
+  }, [results, onResultsChange]);
 
   // Add the name only; the estimator knows the serving. Writing grams here turned one egg
   // into the databank's whole serving.
@@ -503,6 +561,14 @@ function MealSearch({ slot, onAddFood, onSearchActiveChange }: MealSearchProps) 
           accessibilityLabel={`Search foods for ${slot}`}
           returnKeyType="search"
           style={[styles.searchInput, { color: c.text }]}
+        />
+        <DictateMicButton
+          contextNames={dictateNames}
+          accessibilityLabel={`Dictate a food for ${slot}`}
+          onText={(text) => {
+            setQuery(text);
+            onSearchActiveChange(text.trim().length >= 2);
+          }}
         />
         {query ? (
           <GlassButton
@@ -604,6 +670,7 @@ function MealSearch({ slot, onAddFood, onSearchActiveChange }: MealSearchProps) 
 interface MealFoodsProps {
   meal: PlanMeal | undefined;
   restoredKey: string | null;
+  highlight?: { text: string; nonce: number } | null;
   onStepFood: (index: number, delta: number) => void;
   onRemoveFood: (index: number) => void;
   onEditFood: (index: number, line: string) => void;
@@ -611,11 +678,23 @@ interface MealFoodsProps {
 }
 
 /** The active meal's foods, their portions and their steppers. */
-function MealFoods({ meal, restoredKey, onStepFood, onRemoveFood, onEditFood, onMoveFood }: MealFoodsProps) {
+function MealFoods({ meal, restoredKey, highlight, onStepFood, onRemoveFood, onEditFood, onMoveFood }: MealFoodsProps) {
   const { colors: c } = useAppTheme();
   const reduce = useReduceMotion();
   const [editing, setEditing] = useState<{ index: number; text: string } | null>(null);
   const foods = meal ? splitFoods(meal.text) : [];
+  const [glow, setGlow] = useState<{ index: number; nonce: number } | null>(null);
+  useEffect(() => {
+    if (!highlight) return;
+    const at = foods.findIndex((f) => f === highlight.text || f.toLowerCase().includes(highlight.text.toLowerCase()));
+    if (at < 0) return;
+    const show = setTimeout(() => setGlow({ index: at, nonce: highlight.nonce }), 0);
+    const hide = setTimeout(() => setGlow((g) => (g?.nonce === highlight.nonce ? null : g)), 1800);
+    return () => {
+      clearTimeout(show);
+      clearTimeout(hide);
+    };
+  }, [highlight]); // eslint-disable-line react-hooks/exhaustive-deps
   // Text is a plan line's only identity, so identical lines are keyed by occurrence. That keeps a
   // row mounted when a sibling is removed or restored by Undo, so the layout transition carries it.
   const taken = new Map<string, number>();
@@ -657,6 +736,7 @@ function MealFoods({ meal, restoredKey, onStepFood, onRemoveFood, onEditFood, on
                 style={[
                   styles.foodRow,
                   i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.separator },
+                  glow?.index === i && { backgroundColor: c.accentSoft, borderRadius: 14 },
                 ]}
               >
                 {editing?.index === i ? (

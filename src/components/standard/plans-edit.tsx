@@ -39,6 +39,9 @@ import type { Slot } from "@/data/slots";
 import { estimateMeal } from "@/lib/nutrition-estimator";
 import { useNutrition } from "@/data/nutrition-context";
 import { usePlan } from "@/data/plan-context";
+import { useAuth } from "@/auth/AuthContext";
+import { usePlanEditorVoice } from "@/lib/plan-editor-voice";
+import { EditorVoiceOrb } from "@/components/editor-voice-orb";
 import { haptics } from "@/lib/haptics";
 import { useHideDock } from "@/components/dock-visibility";
 import { useBackClose, usePortal } from "@/components/ui/overlay-host";
@@ -58,6 +61,7 @@ export default function EditDayPage() {
   const { dayIndex: dayIndexParam, side: sideParam } = useLocalSearchParams<{ dayIndex: string; side?: string }>();
   const dayIndex = Math.max(0, Math.min(6, parseInt(dayIndexParam ?? "0", 10) || 0));
   const { plan, savePlan } = usePlan();
+  const { user, getIdToken } = useAuth();
   const { profile } = useNutrition();
   const toast = useToast();
   const isTemplate = !!plan?.dailyTemplate;
@@ -111,6 +115,20 @@ export default function EditDayPage() {
     [shownIndex, setShownDay, parkedWorkouts],
   );
   const dirty = useMemo(() => isWeekDirty(drafts, currentDays), [drafts, currentDays]);
+  const voice = usePlanEditorVoice({
+    mode: side === "workout" ? "workout" : "diet",
+    planId: plan?.id ?? "plan",
+    drafts,
+    setDrafts,
+    index: activeIndex,
+    setIndex,
+    getToken: getIdToken,
+    userId: user?.uid ?? "",
+  });
+  // The collapsed orb sits in the footer band beside Save so it never covers row controls;
+  // the expanded panel floats above the footer.
+  const orbBottom = Math.max(insets.bottom, 12);
+  const orbExpandedBottom = 10 + 24 + 52 + Math.max(insets.bottom, 12) + 12;
 
   // The "Unsaved" line is part of the layout. Growing and fading it in keeps the card's lower edge
   // from jumping when it appears.
@@ -315,6 +333,11 @@ export default function EditDayPage() {
           handle={activeHandle}
           onUndo={onUndo}
           onMoveFood={isTemplate ? undefined : openMove}
+          voiceSlotRequest={voice.slotRequest}
+          voiceFoodQuery={voice.foodQuery}
+          voiceHighlight={voice.highlight}
+          onSlotChange={voice.noteSlot}
+          onFoodResultsChange={voice.noteFoodResults}
         />
       ) : (
         <ClipViewport style={[styles.flex, { marginHorizontal: clipInset }]}>
@@ -329,6 +352,9 @@ export default function EditDayPage() {
               day={selectedDay}
               handle={shownHandle}
               onUndo={onUndo}
+              voiceExerciseQuery={voice.exerciseQuery}
+              voiceHighlight={voice.highlight}
+              onExerciseResultsChange={voice.noteExerciseResults}
             />
           </ScrollView>
         </ClipViewport>
@@ -337,7 +363,7 @@ export default function EditDayPage() {
       {!writing ? (
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
           <Animated.View
-            style={[styles.unsavedWrap, unsavedStyle]}
+            style={[styles.unsavedWrap, unsavedStyle, { marginRight: voice.available ? 68 : 0 }]}
             pointerEvents="none"
             accessibilityElementsHidden={!showUnsaved}
             importantForAccessibility={showUnsaved ? "auto" : "no-hide-descendants"}
@@ -350,7 +376,7 @@ export default function EditDayPage() {
             </Text>
           </Animated.View>
           {saveError ? (
-            <View style={styles.saveRow}>
+            <View style={[styles.saveRow, { marginRight: voice.available ? 68 : 0 }]}>
               <Text style={[styles.saveError, { color: c.red }]}>Couldn’t save.</Text>
               <Pressable
                 onPress={() => void save()}
@@ -367,7 +393,7 @@ export default function EditDayPage() {
               disabled={saving}
               accessibilityRole="button"
               accessibilityLabel="Save daily plan"
-              style={[styles.save, { backgroundColor: c.accent }]}
+              style={[styles.save, { backgroundColor: c.accent, marginRight: voice.available ? 68 : 0 }]}
             >
               {saving ? (
                 <ActivityIndicator color={c.onAccent} />
@@ -378,6 +404,28 @@ export default function EditDayPage() {
           )}
         </View>
       ) : null}
+
+      <EditorVoiceOrb
+        visible={voice.available && (!writing || voice.active)}
+        expanded={voice.expanded}
+        active={voice.active}
+        agentState={voice.agentState}
+        hasSpoken={voice.hasSpoken}
+        statusText={voice.statusText}
+        statusKind={voice.statusKind}
+        transcript={voice.transcript}
+        error={voice.error}
+        muted={voice.muted}
+        confirmation={voice.confirmation}
+        bottomOffset={writing ? 12 : orbBottom}
+        expandedBottomOffset={writing ? 12 : orbExpandedBottom}
+        onExpand={voice.expand}
+        onMinimize={voice.minimize}
+        onStart={() => void voice.start()}
+        onEnd={() => void voice.stop()}
+        onToggleMute={voice.toggleMute}
+        onDecideConfirmation={voice.decideConfirmation}
+      />
 
       {copyOpen ? (
         <CopySheet
@@ -500,15 +548,36 @@ const DayEditor = React.memo(function DayEditor({
   handle,
   onUndo,
   onMoveFood,
+  voiceSlotRequest,
+  voiceFoodQuery,
+  voiceHighlight,
+  onSlotChange,
+  onFoodResultsChange,
 }: {
   index: number;
   day: PlanDay;
   handle: DayHandle;
   onUndo: (message: string, action?: () => void) => void;
   onMoveFood?: (slot: Slot, index: number) => void;
+  voiceSlotRequest?: { slot: Slot; nonce: number } | null;
+  voiceFoodQuery?: { text: string; slot: Slot; nonce: number } | null;
+  voiceHighlight?: { day: number; slot?: Slot; text: string; nonce: number } | null;
+  onSlotChange?: (slot: Slot) => void;
+  onFoodResultsChange?: (names: string[]) => void;
 }) {
   return (
-    <MealsSide key={index} day={day} handle={handle} onUndo={onUndo} onMoveFood={onMoveFood} />
+    <MealsSide
+      key={index}
+      day={day}
+      handle={handle}
+      onUndo={onUndo}
+      onMoveFood={onMoveFood}
+      voiceSlotRequest={voiceSlotRequest}
+      voiceFoodQuery={voiceFoodQuery}
+      voiceHighlight={voiceHighlight}
+      onSlotChange={onSlotChange}
+      onFoodResultsChange={onFoodResultsChange}
+    />
   );
 });
 
@@ -517,11 +586,17 @@ const WorkoutEditor = React.memo(function WorkoutEditor({
   day,
   handle,
   onUndo,
+  voiceExerciseQuery,
+  voiceHighlight,
+  onExerciseResultsChange,
 }: {
   index: number;
   day: PlanDay;
   handle: DayHandle;
   onUndo: (message: string, action?: () => void) => void;
+  voiceExerciseQuery?: { text: string; nonce: number } | null;
+  voiceHighlight?: { day: number; text: string; nonce: number } | null;
+  onExerciseResultsChange?: (names: string[]) => void;
 }) {
   return (
     <WorkoutSide
@@ -530,6 +605,9 @@ const WorkoutEditor = React.memo(function WorkoutEditor({
       dayIndex={index}
       handle={handle}
       onUndo={onUndo}
+      voiceExerciseQuery={voiceExerciseQuery}
+      voiceHighlight={voiceHighlight}
+      onExerciseResultsChange={onExerciseResultsChange}
     />
   );
 });

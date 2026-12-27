@@ -33,6 +33,7 @@ import {
   LogOut,
   Moon,
   Pencil,
+  PhoneCall,
   SquarePen,
   Target,
   Trash2,
@@ -109,6 +110,7 @@ import {
   hintFor,
   matchItems,
   extractNutritionDocument,
+  fetchWorkerFeatures,
   prepareImage,
   speakText,
   spokenSummary,
@@ -116,6 +118,8 @@ import {
   type AgentAction,
   type AiItem,
 } from "@/lib/ai";
+import { VoiceAgentCall } from "@/components/voice-agent-call";
+import { loadVoiceAgentSdk } from "@/lib/voice-agent";
 import {
   executeApprovedAction,
   undoExecutedAction,
@@ -2306,8 +2310,23 @@ function Body({
 
   /** Send a recorded utterance to the model and return its transcript. Returns null on failure so
    *  the live words stand; only actionable errors (sign in, quota, setup) are surfaced. */
+  const [voiceAgentOpen, setVoiceAgentOpen] = useState(false);
+  const [voiceAgentAvailable, setVoiceAgentAvailable] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const [features, sdk] = await Promise.all([fetchWorkerFeatures(), loadVoiceAgentSdk()]);
+      if (!cancelled && features.voiceAgent && sdk) setVoiceAgentAvailable(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleVoiceTranscript = async (uri: string): Promise<string | null> => {
     try {
+      // Chat keeps Saaras as its speech-to-text provider; Dictate is for the editor fields.
       const spoken = await transcribeVoice(uri, getIdToken, voiceLanguageCode);
       if (spoken) haptics.light();
       return spoken;
@@ -2871,6 +2890,17 @@ function Body({
                   chevron
                   onPress={() => setMenuPage("language")}
                 />
+                {voiceAgentAvailable ? (
+                  <MenuItem
+                    icon={PhoneCall}
+                    label="Talk live"
+                    onPress={() => {
+                      setChatMenu(false);
+                      haptics.light();
+                      setVoiceAgentOpen(true);
+                    }}
+                  />
+                ) : null}
                 <MenuItem
                   icon={Trash2}
                   label="Clear chat"
@@ -3523,6 +3553,20 @@ function Body({
             </Animated.View>
           </Pressable>
         </Animated.View>
+      ) : null}
+
+      {voiceAgentOpen && user ? (
+        <VoiceAgentCall
+          getToken={getIdToken}
+          userId={user.uid}
+          languageCode={voiceLanguageCode}
+          contextSummary={
+            `Today so far: ${Math.round(meals.reduce((sum, m) => sum + m.kcal, 0))} kcal logged, ` +
+            `${waterTodayMl} ml water. Answer nutrition, workout and progress questions from this summary; ` +
+            `for logging, tell the user to use the chat below and tap Apply on any proposal.`
+          }
+          onClose={() => setVoiceAgentOpen(false)}
+        />
       ) : null}
 
       <LogFoodSheet

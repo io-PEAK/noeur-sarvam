@@ -18,6 +18,8 @@ export interface GeneratingOrbProps {
 }
 
 const DEFAULT_COLORS: OrbColors = ["#CADCFC", "#A0B9D1"];
+/** Warm cream palette for Voice Agents orbs (editor orb and Talk live). */
+export const VOICE_AGENT_ORB_COLORS: OrbColors = ["#F6E7D8", "#E0CFC2"];
 
 const AGENT_STATE: Record<GeneratingOrbState, AgentState> = {
   idle: null,

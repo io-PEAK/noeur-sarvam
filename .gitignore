@@ -47,6 +47,9 @@ yarn-error.*
 .env
 .env*.local
 !.env.example
+# Wrangler local dev state
+worker/.wrangler/
+
 # Wrangler local secrets (Groq, Sarvam, Resend, Firebase service account)
 .dev.vars
 .dev.vars.*

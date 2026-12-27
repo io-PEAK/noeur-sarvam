@@ -48,6 +48,10 @@ import { WaterIcon, WeightIcon } from "@/components/ui/stat-icons";
 import { useReduceMotion } from "@/components/ui/ai-status";
 import { useAppTheme } from "@/theme/theme-context";
 import { analyzeTracks, TAB_BAR_CLEARANCE } from "@/constants/theme";
+import { useAuth } from "@/auth/AuthContext";
+import { WeeklyReportCard } from "@/components/weekly-report-card";
+import { buildWeeklySummary } from "@/lib/weekly-report";
+import { exerciseProgress, workoutItems } from "@/lib/workout-items";
 import { useNutrition, todayKey, type DayTotals } from "@/data/nutrition-context";
 import { usePlan } from "@/data/plan-context";
 import { planDayOn } from "@/data/plan";
@@ -929,6 +933,7 @@ function AnalyzeScreen() {
   // two stores meet here, on the screen — the same meeting point Home runs its top numbers from.
   const { plan, ticks } = usePlan();
   const { sleepFor } = useSleep();
+  const { getIdToken } = useAuth();
   const { walkFor, status: walkStatus, connect: connectWalk } = useSteps();
   const tooltips = useTooltipHost();
   const [range, setRange] = useState<(typeof RANGES)[number]>(lastRange);
@@ -1149,6 +1154,31 @@ function AnalyzeScreen() {
   const avgProtein = useMemo(() => avgOf(rows, (r) => r.protein), [rows]);
   const avgFat = useMemo(() => avgOf(rows, (r) => r.fat), [rows]);
   const todayKcal = byDate.get(today)?.kcal ?? 0;
+
+  // Last-seven-days aggregates for the Cowork report; numbers only, built on-device.
+  const weeklySummary = useMemo(() => {
+    const week = lastDays(7, today);
+    const inputs = week.map((d, i) => {
+      const row = byDate.get(d.key);
+      const items = workoutItems(planDayOn(plan, d.key)?.workout, i);
+      const progress = exerciseProgress(items, ticks[d.key]?.exercises ?? []);
+      return {
+        kcal: row?.kcal ?? 0,
+        proteinG: row?.protein ?? 0,
+        waterMl: waterFor(d.key),
+        waterGoalMl: profile.waterGoalMl ?? null,
+        sleepHours: sleepFor(d.key),
+        workoutDone: progress.complete,
+        workoutPlanned: progress.total > 0,
+        logged: (row?.kcal ?? 0) > 0 || waterFor(d.key) > 0,
+      };
+    });
+    const weekWeights = weights
+      .filter((w) => week.some((d) => d.key === w.date))
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((w) => w.kg);
+    return buildWeeklySummary(inputs, weekWeights);
+  }, [today, byDate, plan, ticks, waterFor, profile.waterGoalMl, sleepFor, weights]);
   const goal = Math.max(profile.targetCalories, 1);
 
   // Relates a day's kcal to the goal — icon, tone and wording for its tip.
@@ -1727,6 +1757,12 @@ function AnalyzeScreen() {
           ) : null}
         </Card>
       </Reveal>
+
+      {range === 7 ? (
+        <Reveal scrollY={scrollY}>
+          <WeeklyReportCard summary={weeklySummary} getToken={getIdToken} />
+        </Reveal>
+      ) : null}
     </>
   );
 

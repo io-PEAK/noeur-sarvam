@@ -13,6 +13,26 @@
 GROQ_API_KEY=
 SARVAM_API_KEY=
 
+# --- Cowork weekly report (Analyze) ---
+# Deployed noeur-weekly-report agent id; provision with scripts/cowork/provision-weekly-agent.mts.
+COWORK_AGENT_ID=
+
+# --- Voice Agents live calls (Samvaad) ---
+# Dashboard Voice Agents API key (different format from SARVAM_API_KEY) plus the app identifiers.
+# Leave empty to keep Talk live hidden; see docs/sarvam-integrations.md.
+SARVAM_VOICE_AGENT_API_KEY=
+VOICE_AGENT_ORG_ID=
+VOICE_AGENT_WORKSPACE_ID=
+VOICE_AGENT_APP_ID=
+
+# --- Voice editor bridge (Sarvam API tools → Worker → active plan editor) ---
+# Shared secret the dashboard API tools send in x-noeur-editor-secret. Generate with:
+#   openssl rand -hex 32
+# Set the same value in the dashboard tool credential (masked field) and on the Worker:
+#   npx wrangler secret put VA_EDITOR_SECRET
+# Leave empty to keep the editor voice orb hidden.
+VA_EDITOR_SECRET=
+
 # --- Firebase Admin ---
 # Full service-account JSON on one line, or pretty JSON wrapped in single quotes.
 # Create in Firebase Console → Project settings → Service accounts.

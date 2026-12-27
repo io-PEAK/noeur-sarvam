@@ -177,6 +177,37 @@ export function workoutItems(workout: PlanWorkout | undefined, dayIndex: number)
   return details.map((item, i) => ({ id: itemId(dayIndex, i, item.text), ...(item.group || !heading ? item : { ...item, group: heading }) }));
 }
 
+/** One exercise line split into its name and its details ("Bench press", "3 × 12"). */
+export function exerciseLabel(text: string) {
+  const separator = text.indexOf(":");
+  if (separator < 0) return { name: text, details: "" };
+  const name = text.slice(0, separator).trim();
+  const details = text.slice(separator + 1).trim();
+  return details ? { name, details } : { name: text, details: "" };
+}
+
+/** Sets and reps read from details written as "3 × 12", "3 sets" or "12 reps". */
+export function splitSetsReps(details: string) {
+  const text = details.trim();
+  const pair = /^(\d+)\s*(?:sets?\s*(?:of\s*|[×x✕]\s*)|[×x✕]\s*)(\S.*)$/i.exec(text);
+  if (pair) return { sets: pair[1], reps: pair[2].trim(), matched: true };
+  const sets = /^(\d+)\s*sets?$/i.exec(text);
+  if (sets) return { sets: sets[1], reps: "", matched: true };
+  const reps = /^([\d.\s–-]+)\s*reps?$/i.exec(text);
+  if (reps) return { sets: "", reps: reps[1].trim(), matched: true };
+  return { sets: "", reps: "", matched: false };
+}
+
+/** The details line for a sets/reps pair: "3 × 12", "3 sets" or "12 reps". */
+export function setsRepsDetails(sets: string, reps: string) {
+  const s = sets.trim();
+  const r = reps.trim();
+  if (s && r) return `${s} × ${r}`;
+  if (s) return `${s} sets`;
+  if (r) return `${r} reps`;
+  return "";
+}
+
 /** How many of a day's exercises are ticked, with stale ids ignored. */
 export function exerciseProgress(items: WorkoutItem[], ticked: readonly string[]) {
   const done = items.filter((i) => ticked.includes(i.id)).length;

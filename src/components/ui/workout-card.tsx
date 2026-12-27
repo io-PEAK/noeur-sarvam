@@ -7,6 +7,7 @@ import { Text } from "@/components/ui/app-text";
 import { Dumbbell, Pencil } from "lucide-react-native";
 import { Card } from "@/components/ui/card";
 import { RowFill, TickBox } from "@/components/ui/plan-row";
+import { WorkoutCoachButton } from "@/components/ui/workout-coach-button";
 import { useAppTheme } from "@/theme/theme-context";
 
 export interface WorkoutCardItem {
@@ -47,8 +48,9 @@ function GlassWorkoutCard({ title, subtitle, items = [], rest, onEdit, onToggle 
         </View>
         <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: c.text }]}>{title}</Text>
-          <Text style={[styles.subtitle, { color: c.textSecondary }]}>{subtitle}</Text>
+          {subtitle ? <Text style={[styles.subtitle, { color: c.textSecondary }]}>{subtitle}</Text> : null}
         </View>
+        {!rest && items.length > 0 ? <WorkoutCoachButton title={title} items={items} onToggle={onToggle} /> : null}
         <GlassButton tone="clear"
           onPress={onEdit}
           accessibilityRole="button"

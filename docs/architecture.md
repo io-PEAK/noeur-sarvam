@@ -36,11 +36,12 @@ Detailed reference moved out of the main [README.md](../README.md) to keep the h
 ├── sarvam-models.ts          # Shared Sarvam API base URL & model IDs
 ├── worker/                   # Cloudflare Worker AI proxy
 │   └── src/
-│       ├── index.ts          # Auth verification, routing, fallbacks
-│       ├── sarvam.ts         # All 7 Sarvam API wrappers
+│       ├── index.ts          # Auth verification, routing, fallbacks, domain guard
+│       ├── sarvam.ts         # Sarvam API wrappers (Saaras, Dictate, Bulbul, Mayura, 105B, Prism, Document AI, Cowork, Voice Agents)
+│       ├── editor-bridge.ts  # Session-scoped Durable Object bridge for Voice Agent editor tools
 │       └── tools.ts          # JSON-schema tool definitions for /v2/assistant
 ├── web/                      # Marketing site assets & Play Store screenshots
-├── scripts/tests/            # 40 node:assert test suites (run via `npm test`)
+├── scripts/tests/            # 42 node:assert test suites (run via `npm test`)
 ├── firestore.rules           # Owner-scoped security rules
 └── app.json  eas.json        # Expo config & EAS build profiles
 ```
@@ -77,11 +78,19 @@ noeur.voice-language
 
 The plan, ticks, and sleep log mirror to Firestore when signed in so the app renders immediately offline. Chat threads stay on-device only, keyed per account, and expire after 24 hours. Photos sent to the assistant are never persisted in chat storage.
 
+## Voice Architecture
+
+- **Saaras** is the primary speech-to-text provider for AI chat (voice notes and the blue chat orb).
+- **Dictate** powers compact mics in editing/search fields (plan-editor meal and exercise search, Food search) and returns clean, editable text; Saaras is its fallback.
+- **Voice Agents (Samvaad)** runs in two modes on one agent: read-only "Talk live" in chat, and the floating orb in the diet/workout plan editors. Editor sessions are bound to the user, editor mode and draft instance through a Durable Object bridge (`worker/src/editor-bridge.ts`); the agent calls 24 API tools, the app validates and applies them to the same draft the manual editor uses, and returns real results. See [voice-editor.md](voice-editor.md).
+- **Bulbul**, **Content Studio** and **Prism** keep their existing roles (spoken replies/narration, guided audio, chat clarification triage).
+
 ## Security Model
 
 - **Per-account Firestore access**: every path under `users/{uid}` enforces `request.auth.uid == uid`; `dishes/` is read-only.
-- **No AI keys in the mobile bundle**: `SARVAM_API_KEY` and `GROQ_API_KEY` live exclusively as Cloudflare Worker secrets.
-- **Server-side auth**: the Worker verifies Firebase ID tokens (RS256 signature against Google keys, `aud`, `iss`, `exp`) before forwarding to any AI model.
+- **No AI keys in the mobile bundle**: `SARVAM_API_KEY`, `GROQ_API_KEY`, `SARVAM_VOICE_AGENT_API_KEY` and `VA_EDITOR_SECRET` live exclusively as Cloudflare Worker secrets.
+- **Server-side auth**: the Worker verifies Firebase ID tokens (RS256 signature against Google keys, `aud`, `iss`, `exp`) before forwarding to any AI model or bridge route.
+- **Untrusted model output**: chat actions are shaped by an allowlist with clamped ranges and require Apply; editor actions pass a strict schema, per-mode allowlist, session binding, rate limits, replay protection and app-controlled confirmation for destructive bulk actions (see [voice-editor.md](voice-editor.md) §4). A deterministic domain guard refuses clearly off-domain chat requests before any model call.
 - **Provenance-safe edits**: meal log corrections may modify title, macros, slot, and date; other fields are rejected by Firestore rules.
 - **Clean account deletion**: re-authenticates, deletes all subcollections under `users/{uid}`, deletes the Auth user, and wipes AsyncStorage.
 - **Late permission prompts**: notification permission is requested only when a user enables a reminder.

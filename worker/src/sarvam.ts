@@ -1,9 +1,15 @@
 // Sarvam lanes behind the worker; the api key stays server-side only.
-import { SARVAM_API_BASE, SARVAM_MODELS } from "../../sarvam-models";
+import { SARVAM_API_BASE, SARVAM_COWORK_BASE, SARVAM_MODELS, SARVAM_VOICE_AGENT_RUNTIME_BASE } from "../../sarvam-models";
 
 export interface SarvamEnv {
   SARVAM_API_KEY?: string;
+  /** Voice Agents key (dashboard-issued, different format); falls back to SARVAM_API_KEY. */
+  SARVAM_VOICE_AGENT_API_KEY?: string;
 }
+
+const fetchWithTimeout = (fetchFn: FetchFn, ms: number): typeof fetch =>
+  ((url: string | URL | Request, init?: RequestInit) =>
+    fetchFn(url as string, { ...init, signal: AbortSignal.timeout(ms) })) as typeof fetch;
 
 type FetchFn = typeof fetch;
 
@@ -332,4 +338,172 @@ export async function extractDocumentSarvam(
     }
   }
   throw new Error("sarvam document timeout");
+}
+
+// Portion words users say aloud; biased alongside the dish keyterms above.
+export const DICTATE_PORTION_TERMS = [
+  "katori", "roti", "chapati", "idli", "paratha", "plate", "bowl", "glass", "cup", "piece", "serving",
+];
+
+// Exercise names users dictate; selected from the on-device exercise library.
+export const DICTATE_EXERCISE_TERMS = [
+  "squat", "deadlift", "bench press", "shoulder press", "bicep curl", "tricep extension",
+  "plank", "push-up", "pull-up", "lunges", "leg press", "lat pulldown", "barbell row",
+  "hip thrust", "surya namaskar", "pranayama", "treadmill", "cycling", "skipping",
+];
+
+const DICTATE_LANGUAGES = new Set([
+  "as-IN", "bn-IN", "brx-IN", "doi-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ks-IN", "kok-IN",
+  "mai-IN", "ml-IN", "mni-IN", "mr-IN", "ne-IN", "or-IN", "pa-IN", "sa-IN", "sat-IN", "sd-IN",
+  "ta-IN", "te-IN", "ur-IN",
+]);
+
+export interface DictateResult {
+  text: string;
+  transcript: string;
+  degraded: string | null;
+  model: string | null;
+  languageCode: string | null;
+  corrections: { heard: string; wrote: string; source: string }[];
+}
+
+/** One Dictate clip (30 s max): fillers and self-corrections removed, names biased by vocabulary. */
+export async function dictateSarvam(
+  env: SarvamEnv,
+  fetchFn: FetchFn,
+  audio: File,
+  opts: { languageCode?: string; reference?: string } = {},
+): Promise<DictateResult> {
+  if (!env.SARVAM_API_KEY) throw new Error("no sarvam key");
+  const raw = opts.languageCode?.trim() ?? "";
+  const candidate = raw === "od-IN" || raw === "od" ? "or-IN" : raw.includes("-") ? raw : raw ? `${raw}-IN` : "";
+  const form = new FormData();
+  form.append("file", audio, audio.name || "noeur-voice.m4a");
+  if (DICTATE_LANGUAGES.has(candidate)) form.append("language_code", candidate);
+  form.append("mode", "codemix");
+  form.append("style", JSON.stringify({
+    preset: "clean",
+    rules: "Write every number as digits. Keep Indian portion words such as katori, roti and plate exactly as spoken.",
+  }));
+  const vocabulary = [...new Set([...SAARAS_KEYTERMS, ...DICTATE_PORTION_TERMS, ...DICTATE_EXERCISE_TERMS])];
+  form.append("vocabulary", JSON.stringify(vocabulary.map((word) => ({ word }))));
+  const reference = opts.reference?.trim().slice(0, 50_000);
+  if (reference) form.append("context", JSON.stringify({ reference }));
+  const res = await fetchWithTimeout(fetchFn, 45_000)(`${SARVAM_BASE}/v2/dictate`, {
+    method: "POST",
+    headers: { "api-subscription-key": env.SARVAM_API_KEY },
+    body: form,
+  });
+  if (!res.ok) throw new Error(`sarvam dictate ${res.status}`);
+  const data = (await res.json()) as Partial<DictateResult> & { language_code?: unknown };
+  if (typeof data.text !== "string") throw new Error("sarvam dictate shape");
+  return {
+    text: data.text.trim(),
+    transcript: typeof data.transcript === "string" ? data.transcript : "",
+    degraded: typeof data.degraded === "string" ? data.degraded : null,
+    model: typeof data.model === "string" ? data.model : null,
+    languageCode: typeof data.language_code === "string" ? data.language_code : null,
+    corrections: Array.isArray(data.corrections)
+      ? data.corrections.flatMap((c) => {
+          const o = c as { heard?: unknown; wrote?: unknown; source?: unknown };
+          return typeof o.heard === "string" && typeof o.wrote === "string"
+            ? [{ heard: o.heard, wrote: o.wrote, source: typeof o.source === "string" ? o.source : "vocabulary" }]
+            : [];
+        })
+      : [],
+  };
+}
+
+// Cowork agents run on this base; the same key as the model APIs authenticates it.
+const coworkHeaders = (env: SarvamEnv) => ({
+  authorization: `Bearer ${env.SARVAM_API_KEY}`,
+  "x-panja-origin": "managed_agents",
+  "content-type": "application/json",
+});
+
+/** One Cowork (Managed Agents) session for a deployed agent; reports never share a session. */
+export async function coworkCreateSession(
+  env: SarvamEnv,
+  fetchFn: FetchFn,
+  agentId: string,
+): Promise<string> {
+  if (!env.SARVAM_API_KEY) throw new Error("no sarvam key");
+  const res = await fetchWithTimeout(fetchFn, 30_000)(`${SARVAM_COWORK_BASE}/v1/conversations`, {
+    method: "POST",
+    headers: coworkHeaders(env),
+    body: JSON.stringify({ agentId }),
+  });
+  if (!res.ok) throw new Error(`cowork session ${res.status}`);
+  const data = (await res.json()) as { id?: unknown };
+  if (typeof data.id !== "string" || !data.id) throw new Error("cowork session shape");
+  return data.id;
+}
+
+/** One Cowork turn; collects streaming text-delta events until the stream ends. */
+export async function coworkSendMessage(
+  env: SarvamEnv,
+  fetchFn: FetchFn,
+  agentId: string,
+  sessionId: string,
+  text: string,
+  newId: () => string,
+): Promise<string> {
+  if (!env.SARVAM_API_KEY) throw new Error("no sarvam key");
+  const res = await fetchWithTimeout(fetchFn, 90_000)(`${SARVAM_COWORK_BASE}/v1/responses`, {
+    method: "POST",
+    headers: coworkHeaders(env),
+    body: JSON.stringify({
+      id: sessionId,
+      agentId,
+      message: { id: newId(), role: "user", parts: [{ type: "text", text }] },
+    }),
+  });
+  if (!res.ok || !res.body) throw new Error(`cowork turn ${res.status}`);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  let out = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const frames = buf.split("\n\n");
+    buf = frames.pop() ?? "";
+    for (const frame of frames) {
+      for (const line of frame.split("\n")) {
+        if (!line.startsWith("data:")) continue;
+        try {
+          const ev = JSON.parse(line.slice(5).trim()) as { type?: string; delta?: unknown; error?: unknown };
+          if (ev.type === "text-delta" && typeof ev.delta === "string") out += ev.delta;
+          if (ev.type === "error" || ev.type === "response.failed") throw new Error("cowork turn failed");
+        } catch (e) {
+          if (e instanceof Error && e.message === "cowork turn failed") throw e;
+          /* partial frame */ 
+        }
+      }
+    }
+  }
+  return out.trim();
+}
+
+/** Signed WebSocket URL for one Voice Agents (Samvaad) app; the key never leaves the worker. */
+export async function fetchVoiceAgentSignedUrl(
+  env: SarvamEnv,
+  fetchFn: FetchFn,
+  ids: { orgId: string; workspaceId: string; appId: string },
+  interactionType: string,
+): Promise<{ url: string; referenceId: string }> {
+  const key = env.SARVAM_VOICE_AGENT_API_KEY ?? env.SARVAM_API_KEY;
+  if (!key) throw new Error("no voice agent key");
+  const path = `orgs/${ids.orgId}/workspaces/${ids.workspaceId}/apps/${ids.appId}/url?interaction_type=${encodeURIComponent(interactionType)}`;
+  const res = await fetchWithTimeout(fetchFn, 30_000)(`${SARVAM_VOICE_AGENT_RUNTIME_BASE}/${path}`, {
+    method: "GET",
+    headers: { "x-api-key": key },
+  });
+  if (!res.ok) throw new Error(`voice agent url ${res.status}`);
+  const data = (await res.json()) as { url?: unknown; reference_id?: unknown };
+  if (typeof data.url !== "string" || !data.url || typeof data.reference_id !== "string") {
+    throw new Error("voice agent url shape");
+  }
+  return { url: data.url, referenceId: data.reference_id };
 }

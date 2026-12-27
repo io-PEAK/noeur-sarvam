@@ -1,0 +1,45 @@
+{
+  "product": "Sarvam Content Studio (Dubbing API)",
+  "jobId": "c6686207-8cb5-4c7d-9218-af708204872b",
+  "generatedAt": "2026-12-26T06:33:38.043Z",
+  "source": {
+    "origin": "Bulbul TTS of GUIDED_SCRIPT (en-IN, simran_en_narration)",
+    "sha256": "b3b5a72b14fa5b8993e97b144a2b9678f2ae3469ab3f7d9bd9b7d62a42d61569",
+    "bytes": 427572
+  },
+  "script": "Welcome to your guided workout. Stand tall, feet shoulder width apart, and take three slow breaths in and out. ... Shake out your arms, roll your shoulders, and march on the spot for twenty seconds to warm up. ... When the main set begins, move slowly and breathe out on the effort. Rest between sets, and sip water whenever you need it. ... Finish by walking gently, stretching your calves, chest and shoulders, each for twenty seconds. Well done. You showed up today, and that is what counts.",
+  "scriptSha256": "89dde64d02e96832ca68977d7008eeae8f505168b74538978a8e9ca42d46fe41",
+  "targetLanguages": [
+    "hi-IN",
+    "ta-IN",
+    "te-IN",
+    "bn-IN"
+  ],
+  "files": [
+    {
+      "path": "guided-session-en-IN.mp3",
+      "bytes": 427572,
+      "sha256": "b3b5a72b14fa5b8993e97b144a2b9678f2ae3469ab3f7d9bd9b7d62a42d61569"
+    },
+    {
+      "path": "guided-session-hi-IN.mp3",
+      "bytes": 214456,
+      "sha256": "7e1ac1cfcba51a17b7b9142f8bf37ae64aa2619996bf38db58e7ad0c107fe9a8"
+    },
+    {
+      "path": "guided-session-ta-IN.mp3",
+      "bytes": 214247,
+      "sha256": "5f8af0756859811449a27d7976f22cb552075910b6c5f2f11effd2114fbe731f"
+    },
+    {
+      "path": "guided-session-te-IN.mp3",
+      "bytes": 214456,
+      "sha256": "8c8c68212efb23c646656612554c49922314fa4a1795da5307c246f747a203f3"
+    },
+    {
+      "path": "guided-session-bn-IN.mp3",
+      "bytes": 214456,
+      "sha256": "62671dd00642b0ebc8929ee5578ec8e6b97d0ff6f83af9b5830d29b68e9026e9"
+    }
+  ]
+}

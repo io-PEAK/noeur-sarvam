@@ -13,6 +13,16 @@ binding = "AI"
 binding = "USAGE"
 id = "be0faf9c0bf7474da0d4ca91a3530b64"
 
+# One Durable Object per voice-editor session: strong consistency for the tool-call bridge
+# (KV eventual consistency would make agent tool calls time out). State is memory-only.
+[[durable_objects.bindings]]
+name = "EDITOR_BRIDGE"
+class_name = "EditorBridgeDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["EditorBridgeDO"]
+
 [vars]
 FIREBASE_PROJECT_ID = "noeur-55363"
 GROQ_VISION_MODEL = "qwen/qwen3.8-27b"
@@ -28,6 +38,16 @@ DAY_LIMIT_VOICE = "30"
 DAY_LIMIT_TRANSLATE = "80"
 # A label photo is one close-up; 15 a day keeps the free day bounded.
 DAY_LIMIT_LABEL = "15"
+# Cowork weekly reports run a full agent turn; 10 a day is far above one report per user.
+DAY_LIMIT_REPORT = "10"
+# Voice-editor bridge sessions per account per day.
+DAY_LIMIT_BRIDGE = "60"
+# Deployed Cowork agent for weekly reports (scripts/cowork/provision-weekly-agent.mts). Not a secret.
+COWORK_AGENT_ID = "01MARGPZ8ZSRX4WPG3CWR4NYZ3"
+# Voice Agents (Samvaad) app identifiers; see docs/voice-agents-setup.md.
+VOICE_AGENT_ORG_ID = "01a2a311-7cec-796d-aed9-7cb6d8cd2f7e"
+VOICE_AGENT_WORKSPACE_ID = "01a2a311-7cf4-7f4f-a10b-f1508478c629"
+VOICE_AGENT_APP_ID = "Conversatio-17425bf9-fea0"
 # The v2 tool route is on by default; "off" is the kill switch.
 ASSISTANT_TOOLS = "on"
 # Set the secret with: npx wrangler secret put GROQ_API_KEY
