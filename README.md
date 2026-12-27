@@ -84,6 +84,16 @@ Noeur pairs a **730-dish offline Indian food catalogue** with **11 Sarvam AI int
       <td align="center"><b>Ask Noeur</b> — grounded chat</td>
       <td align="center"><b>Voice Orb</b> — hands-free loop</td>
     </tr>
+    <tr>
+      <td><img src="web/play-assets/shot-07-talk-live-speaking.jpg" alt="Talk live — Noeur Assistant Voice Agents call speaking"/></td>
+      <td><img src="web/play-assets/shot-08-workout-coach.jpg" alt="Workout Coach — Push ups set timer, Talk to coach and guided audio"/></td>
+      <td><img src="web/play-assets/shot-09-food-search-popular.jpg" alt="Food search — offline Indian catalogue with Dictate mic recording"/></td>
+    </tr>
+    <tr>
+      <td align="center"><b>Talk live</b> — Voice Agents call</td>
+      <td align="center"><b>Workout Coach</b> — sets + guided audio</td>
+      <td align="center"><b>Food Search</b> — catalogue + Dictate mic</td>
+    </tr>
   </table>
 </div>
 
