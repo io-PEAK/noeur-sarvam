@@ -82,7 +82,7 @@ The plan, ticks, and sleep log mirror to Firestore when signed in so the app ren
 
 - **Saaras** is the primary speech-to-text provider for AI chat (voice notes and the blue chat orb).
 - **Dictate** powers compact mics in editing/search fields (plan-editor meal and exercise search, Food search) and returns clean, editable text; Saaras is its fallback.
-- **Voice Agents (Samvaad)** runs in two modes on one agent: read-only "Talk live" in chat, and the floating orb in the diet/workout plan editors. Editor sessions are bound to the user, editor mode and draft instance through a Durable Object bridge (`worker/src/editor-bridge.ts`); the agent calls 24 API tools, the app validates and applies them to the same draft the manual editor uses, and returns real results. See [voice-editor.md](voice-editor.md).
+- **Voice Agents (Samvaad)** runs in two modes on one agent: read-only "Talk live" in chat, and the floating orb in the diet/workout plan editors. Editor sessions are bound to the user, editor mode and draft instance through a Durable Object bridge (`worker/src/editor-bridge.ts`); the agent calls 26 API tools, the app validates and applies them to the same draft the manual editor uses, and returns real results. See [voice-editor.md](voice-editor.md).
 - **Bulbul**, **Content Studio** and **Prism** keep their existing roles (spoken replies/narration, guided audio, chat clarification triage).
 
 ## Security Model

@@ -23,6 +23,8 @@ import { VoiceAgentCall } from "@/components/voice-agent-call";
 import { useBackClose, usePortal } from "@/components/ui/overlay-host";
 import { useReduceMotion } from "@/components/ui/ai-status";
 import { useAuth } from "@/auth/AuthContext";
+import { useNutrition } from "@/data/nutrition-context";
+import { voiceUserContext } from "@/lib/voice-agent";
 import { speakText } from "@/lib/ai";
 import { haptics } from "@/lib/haptics";
 import { DEFAULT_VOICE_LANGUAGE, VOICE_LANGUAGE_KEY } from "@/lib/voice-languages";
@@ -92,6 +94,7 @@ export function WorkoutCoachPage({ title, items, onToggle, onClose, closing, onO
     </Animated.View>
   );
   const { getIdToken, user } = useAuth();
+  const { profile } = useNutrition();
   const [language, setLanguage] = useState(DEFAULT_VOICE_LANGUAGE);
   const exercises = useMemo(() => parseCoachExercises(items), [items]);
   const steps = useMemo(() => buildCoachSteps(exercises), [exercises]);
@@ -272,6 +275,12 @@ export function WorkoutCoachPage({ title, items, onToggle, onClose, closing, onO
         userId={user?.uid ?? ""}
         languageCode={language}
         contextSummary={coachContext}
+        variables={{
+          operating_mode: "general_assistant",
+          editor_context: coachContext,
+          user_context: voiceUserContext(profile),
+          user_name: user?.displayName ?? "",
+        }}
         onClose={() => setLiveOpen(false)}
       />
     ) : null,

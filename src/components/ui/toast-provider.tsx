@@ -83,13 +83,11 @@ const ESTIMATED_HEIGHT = 64;
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [queue, setToasts] = useState<ToastItem[]>([]);
   const toasts = queue.slice(0, MAX_TOASTS);
-  const showActions = toasts.some((item) => item.undoGroup);
-  const undoId = useRef(0);
   const [expanded, setExpanded] = useState(false);
   const { info, success: successInk } = useToastInk();
   // One id per merge key for the provider's life, so a held id always dismisses the latest copy
   // and a merged card keeps its component mounted.
-  const idsByKey = useRef(new Map<string, string>());
+  const idsByKey = useRef(new Map<string | symbol, string>());
   // Sheets and chat live above this layer, so a receipt stays behind an open sheet rather than
   // floating over a menu opened after it was seen.
   const overlayOpen = useOverlayOpen();
@@ -128,12 +126,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 
   const show = useCallback((options: ToastOptions) => {
-    const mergeKey = options.undoGroup ? Symbol() : options.key ?? options.title;
-    const known = typeof mergeKey === "string" ? idsByKey.current.get(mergeKey) : undefined;
-    const id = options.undoGroup
-      ? `undo-${++undoId.current}`
-      : known ?? `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    if (!known && typeof mergeKey === "string") idsByKey.current.set(mergeKey, id);
+    const mergeKey = options.undoGroup ?? options.key ?? options.title;
+    const known = idsByKey.current.get(mergeKey);
+    const id = known ?? `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    if (!known) idsByKey.current.set(mergeKey, id);
     setExpanded(false);
     setToasts((prev) => {
       const existing = prev.find((toast) => toast.mergeKey === mergeKey);
@@ -190,7 +186,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     const placement = toast.placement ?? "top";
     const height = toast.height ?? ESTIMATED_HEIGHT;
     let offset: number | undefined;
-    if (isExpanded || showActions) {
+    if (isExpanded) {
       if (toast.leaving) {
         offset = toast.leavingOffset ?? cursors[placement];
       } else {
@@ -202,7 +198,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     return { toast, depth, placement, offset };
   });
   const containerFor = (placement: "top" | "bottom") =>
-    isExpanded || showActions ? Math.max(extents[placement], 120) : 120;
+    isExpanded ? Math.max(extents[placement], 120) : 120;
 
   return (
     <ToastContext.Provider value={api}>
@@ -227,12 +223,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             depth={depth}
             offset={offset}
             expanded={isExpanded}
-            stacked={!showActions && liveCount > 1}
+            stacked={liveCount > 1}
             containerHeight={containerFor(placement)}
             onExpand={expand}
             onCollapse={collapse}
             onHeight={(height) => measure(toast.id, height)}
-            interactive={(showActions || toast === toasts[0]) && !toast.leaving}
+            interactive={(isExpanded || toast === toasts[0]) && !toast.leaving}
+            holdUntilFront={Boolean(toast.undoGroup)}
             topmost={toast.leaving && (depth === 0 || isExpanded)}
             onLeaveStart={() => markLeaving(toast.id)}
             placement={toast.placement}

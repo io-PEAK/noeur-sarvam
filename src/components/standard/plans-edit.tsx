@@ -41,6 +41,7 @@ import { useNutrition } from "@/data/nutrition-context";
 import { usePlan } from "@/data/plan-context";
 import { useAuth } from "@/auth/AuthContext";
 import { usePlanEditorVoice } from "@/lib/plan-editor-voice";
+import { voiceUserContext } from "@/lib/voice-agent";
 import { EditorVoiceOrb } from "@/components/editor-voice-orb";
 import { haptics } from "@/lib/haptics";
 import { useHideDock } from "@/components/dock-visibility";
@@ -124,6 +125,9 @@ export default function EditDayPage() {
     setIndex,
     getToken: getIdToken,
     userId: user?.uid ?? "",
+    onSave: () => save(),
+    userContext: voiceUserContext(profile),
+    userName: user?.displayName ?? profile.name ?? "",
   });
   // The collapsed orb sits in the footer band beside Save so it never covers row controls;
   // the expanded panel floats above the footer.
@@ -174,8 +178,8 @@ export default function EditDayPage() {
     else router.dismissTo("/plans");
   };
 
-  const save = async () => {
-    if (!plan || saving) return;
+  const save = async (): Promise<boolean> => {
+    if (!plan || saving) return false;
     dismissKeyboard();
     setSaving(true);
     setSaveError(false);
@@ -189,8 +193,10 @@ export default function EditDayPage() {
         title: "Plan saved",
         body: isTemplate ? "Every day is up to date." : `${title} is up to date.`,
       });
+      return true;
     } catch {
       setSaveError(true);
+      return false;
     } finally {
       setSaving(false);
     }
@@ -411,6 +417,7 @@ export default function EditDayPage() {
         active={voice.active}
         agentState={voice.agentState}
         hasSpoken={voice.hasSpoken}
+        bubbles={voice.bubbles}
         statusText={voice.statusText}
         statusKind={voice.statusKind}
         transcript={voice.transcript}
@@ -423,6 +430,7 @@ export default function EditDayPage() {
         onMinimize={voice.minimize}
         onStart={() => void voice.start()}
         onEnd={() => void voice.stop()}
+        onInterrupt={voice.interrupt}
         onToggleMute={voice.toggleMute}
         onDecideConfirmation={voice.decideConfirmation}
       />

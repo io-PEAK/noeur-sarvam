@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, StyleSheet, useWindowDimensions, View } from "react-native";
+import { AppState, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   Easing,
@@ -51,6 +51,8 @@ export function VoiceAgentCall(props: {
   userId: string;
   languageCode: string;
   contextSummary: string;
+  /** Extra agent variables (operating_mode, editor_context, user_context, user_name). */
+  variables?: Record<string, string>;
   onClose: () => void;
 }) {
   const { colors: c } = useAppTheme();
@@ -103,6 +105,7 @@ export function VoiceAgentCall(props: {
         userId: props.userId,
         languageCode: props.languageCode,
         contextSummary: props.contextSummary,
+        variables: props.variables,
         onState: (next) => {
           if (cancelled) return;
           setState(next);
@@ -184,9 +187,15 @@ export function VoiceAgentCall(props: {
               {labelFor(state, error, hasSpoken)}
             </Text>
           )}
-          <View style={styles.orbWrap}>
+          <Pressable
+            style={styles.orbWrap}
+            disabled={state !== "speaking"}
+            onPress={() => sessionRef.current?.interrupt()}
+            accessibilityRole="button"
+            accessibilityLabel="Stop the assistant and listen"
+          >
             <GeneratingOrb size={216} state={orbStateFor(state)} colors={VOICE_AGENT_ORB_COLORS} />
-          </View>
+          </Pressable>
           <View style={styles.transcript}>
             {lines.map((line, i) => (
               <Text

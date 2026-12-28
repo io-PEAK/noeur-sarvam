@@ -4,7 +4,7 @@ import { searchIndianFoods } from "@/data/indian-foods";
 import { searchExercises } from "@/data/exercise-library";
 import { splitFoods } from "@/lib/foods";
 import { parseQuery } from "@/lib/portion";
-import { estimateMeal } from "@/lib/nutrition-estimator";
+import { estimateFood, estimateMeal } from "@/lib/nutrition-estimator";
 import { mealItemId } from "@/lib/meal-items";
 import { workoutItems, exerciseLabel } from "@/lib/workout-items";
 import {
@@ -20,6 +20,8 @@ export interface EditorActionContext {
   slot: Slot;
   foodResults: string[];
   exerciseResults: string[];
+  /** Id of the item the most recent add created, so "remove that" lands on it. */
+  lastAddedId?: string;
 }
 
 export interface EditorActionResult {
@@ -32,6 +34,8 @@ export interface EditorActionResult {
   searchExercises?: { query: string };
   highlight?: { day: number; slot?: Slot; text: string };
   needsConfirmation?: { preview: string; action: EditorAction };
+  /** Set by add_* so the next "remove that" knows exactly which item is the newest. */
+  addedId?: string;
 }
 
 const fail = (message: string): EditorActionResult => ({ ok: false, message, stateChanged: false });
@@ -70,6 +74,21 @@ interface FoodHit {
   mealId: string;
 }
 
+/** "that one" means the item the last add created, else the only match on the day that is open. */
+function preferHit<T>(
+  ctx: EditorActionContext,
+  hits: T[],
+  dayOf: (hit: T) => number,
+  idOf: (hit: T) => string | undefined,
+  sameDay = false,
+): T | undefined {
+  const recent = ctx.lastAddedId ? hits.find((hit) => idOf(hit) === ctx.lastAddedId) : undefined;
+  if (recent) return recent;
+  if (!sameDay) return undefined;
+  const here = hits.filter((hit) => dayOf(hit) === ctx.index);
+  return here.length === 1 ? here[0] : undefined;
+}
+
 function findFood(
   ctx: EditorActionContext,
   forcedDay: number | undefined,
@@ -100,7 +119,9 @@ function findFood(
   }
   if (!hits.length) return fail(`No food matching "${name}" is in the plan.`);
   if (hits.length > 1) {
-    const where = hits.map((h) => `${dayName(h.dayIndex)} ${h.slot.toLowerCase()}`).slice(0, 4).join(", ");
+    const preferred = preferHit(ctx, hits, (h) => h.dayIndex, (h) => mealItemId(h.mealId, h.index, h.text));
+    if (preferred) return preferred;
+    const where = [...new Set(hits.map((h) => `${dayName(h.dayIndex)} ${h.slot.toLowerCase()}`))].join(", ");
     return fail(`"${name}" matches more than one item (${where}). Say which day and meal.`);
   }
   return hits[0];
@@ -139,7 +160,9 @@ function findExercise(
   }
   if (!hits.length) return fail(id ? "That exercise no longer exists in the draft." : `No exercise matching "${name}" is in the workout.`);
   if (hits.length > 1) {
-    const where = hits.map((h) => dayName(h.dayIndex)).slice(0, 4).join(", ");
+    const preferred = id ? undefined : preferHit(ctx, hits, (h) => h.dayIndex, (h) => h.exercise.id, true);
+    if (preferred) return preferred;
+    const where = [...new Set(hits.map((h) => dayName(h.dayIndex)))].join(", ");
     return fail(`"${name}" matches more than one exercise (${where}). Say which day.`);
   }
   return hits[0];
@@ -148,7 +171,7 @@ function findExercise(
 /** Rewrites one exercise line from a structured patch, keeping any free-text details. */
 function exerciseText(
   exercise: PlanExercise,
-  patch: { newName?: string; sets?: number; reps?: number; weight?: number; durationMin?: number; details?: string },
+  patch: { newName?: string; sets?: number; reps?: number | string; weight?: number; durationMin?: number; details?: string },
 ): string {
   const { name, details } = exerciseLabel(exercise.text);
   let rest = details.trim();
@@ -256,15 +279,27 @@ export function applyEditorAction(action: EditorAction, ctx: EditorActionContext
       if (!line) return fail("What food should I add?");
       const foods = mealOf(day, slot) ? splitFoods(mealOf(day, slot)!.text) : [];
       const next = withDay(drafts, index, (d) => writeSlot(d, slot, foods.length ? `${foods.join(", ")}, ${line}` : line));
-      return done(`Added ${line} to ${dayName(index)} ${slot.toLowerCase()}.`, {
+      const addedMeal = mealOf(next[index] ?? { meals: [] }, slot);
+      // The app counts an item with no stated amount as one medium serving; say so in the reply
+      // so the agent never has to guess (or invent) the quantity.
+      const assumed = action.qty === undefined ? estimateFood(line) : null;
+      const grams = assumed?.assumptions.grams;
+      const assumedNote =
+        action.qty !== undefined
+          ? ""
+          : assumed
+            ? ` No amount was given, so it counts as one medium serving${grams ? ` (about ${Math.round(grams)} g, ${Math.round(assumed.kcal)} kcal)` : ` (${Math.round(assumed.kcal)} kcal)`}.`
+            : " No amount was given, so it counts as one medium serving and the app estimates it.";
+      return done(`Added ${line} to ${dayName(index)} ${slot.toLowerCase()}.${assumedNote}`, {
         drafts: next,
         stateChanged: true,
         navigate: { day: index, slot },
         highlight: { day: index, slot, text: line },
+        addedId: addedMeal ? mealItemId(addedMeal.id, foods.length, line) : undefined,
       });
     }
     case "update_food": {
-      const hit = findFood(ctx, undefined, action.id, action.name);
+      const hit = findFood(ctx, action.day, action.id, action.name);
       if ("ok" in hit) return hit;
       const foods = splitFoods(mealOf(drafts[hit.dayIndex], hit.slot)?.text ?? "");
       const line = foods[hit.index] ?? hit.text;
@@ -292,7 +327,7 @@ export function applyEditorAction(action: EditorAction, ctx: EditorActionContext
       });
     }
     case "remove_food": {
-      const hit = findFood(ctx, undefined, action.id, action.name);
+      const hit = findFood(ctx, action.day, action.id, action.name);
       if ("ok" in hit) return hit;
       const foods = splitFoods(mealOf(drafts[hit.dayIndex], hit.slot)?.text ?? "").filter((_, i) => i !== hit.index);
       const next = withDay(drafts, hit.dayIndex, (d) => writeSlot(d, hit.slot, foods.join(", ")));
@@ -303,7 +338,7 @@ export function applyEditorAction(action: EditorAction, ctx: EditorActionContext
       });
     }
     case "move_food": {
-      const hit = findFood(ctx, undefined, action.id, action.name);
+      const hit = findFood(ctx, action.day, action.id, action.name);
       if ("ok" in hit) return hit;
       const toDay = action.toDay ?? hit.dayIndex;
       const toSlot = action.toSlot ?? hit.slot;
@@ -383,6 +418,14 @@ export function applyEditorAction(action: EditorAction, ctx: EditorActionContext
       if (!name) return fail("Which exercise should I add?");
       const textExercise: PlanExercise = { id: newId(), text: exerciseText({ id: "", text: name }, action) };
       if (action.group) textExercise.group = action.group;
+      const duplicate = exercisesOf(day, index).find((e) => e.text.trim().toLowerCase() === textExercise.text.trim().toLowerCase());
+      if (duplicate) {
+        return done(`${duplicate.text} is already in ${dayName(index)} workout.`, {
+          navigate: { day: index },
+          highlight: { day: index, text: duplicate.text },
+          addedId: duplicate.id,
+        });
+      }
       const next = withDay(drafts, index, (d) => {
         const list = [...exercisesOf(d, index), textExercise];
         let title = d.workout ? d.workout.title : (action.group ?? "");
@@ -395,10 +438,11 @@ export function applyEditorAction(action: EditorAction, ctx: EditorActionContext
         stateChanged: true,
         navigate: { day: index },
         highlight: { day: index, text: textExercise.text },
+        addedId: textExercise.id,
       });
     }
     case "update_exercise": {
-      const hit = findExercise(ctx, undefined, action.id, action.name);
+      const hit = findExercise(ctx, action.day, action.id, action.name);
       if ("ok" in hit) return hit;
       const newText = exerciseText(hit.exercise, action);
       if (newText === hit.exercise.text) return fail("Nothing to change on that exercise.");
@@ -414,7 +458,7 @@ export function applyEditorAction(action: EditorAction, ctx: EditorActionContext
       });
     }
     case "remove_exercise": {
-      const hit = findExercise(ctx, undefined, action.id, action.name);
+      const hit = findExercise(ctx, action.day, action.id, action.name);
       if ("ok" in hit) return hit;
       const next = withDay(drafts, hit.dayIndex, (d) => {
         const list = exercisesOf(d, hit.dayIndex).filter((e) => e.id !== hit.exercise.id);
@@ -427,7 +471,7 @@ export function applyEditorAction(action: EditorAction, ctx: EditorActionContext
       });
     }
     case "reorder_exercise": {
-      const hit = findExercise(ctx, undefined, action.id, action.name);
+      const hit = findExercise(ctx, action.day, action.id, action.name);
       if ("ok" in hit) return hit;
       const list = exercisesOf(drafts[hit.dayIndex], hit.dayIndex);
       let to = action.toIndex !== undefined ? action.toIndex - 1 : hit.index;

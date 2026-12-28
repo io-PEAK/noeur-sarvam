@@ -32,6 +32,8 @@ interface ToastProps {
   icon: React.ReactNode;
   /** 0 is the card in front; 1 and deeper sit behind it, peeking out above. */
   depth?: number;
+  /** Undo receipts wait with a full clock until they reach the front of the stack. */
+  holdUntilFront?: boolean;
   /** The card's distance from its edge in the open list, in px; `depth` sets the closed slot. */
   offset?: number;
   /** More than one live card is on screen, so tapping the front opens the list. */
@@ -145,6 +147,7 @@ export function Toast({
   onCollapse,
   onHeight,
   interactive = depth === 0,
+  holdUntilFront = false,
   topmost = false,
   onLeaveStart,
   placement = "top",
@@ -308,9 +311,10 @@ export function Toast({
     };
   }, [expanded, interactive]);
 
-  // Cards clock only while settled and closed; an open list stops every clock where it stands.
+  // An undo receipt tucked behind another keeps its full time until it reaches the front, so
+  // the older delete (and its Undo) is still there after the newer one has gone.
   useEffect(() => {
-    if (dragging || expanded || leaving) return;
+    if ((holdUntilFront && !interactive) || dragging || expanded || leaving) return;
     const start = Date.now();
     const timer = setTimeout(() => {
       clockLeft.current = 0;
@@ -321,7 +325,7 @@ export function Toast({
       clearTimeout(timer);
       clockLeft.current = Math.max(0, clockLeft.current - (Date.now() - start));
     };
-  }, [dragging, duration, expanded, leaving, revision]);
+  }, [dragging, duration, expanded, holdUntilFront, interactive, leaving, revision]);
 
   // An expired card leaves once it has held the front for the minimum read time.
   useEffect(() => {

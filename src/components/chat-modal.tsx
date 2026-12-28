@@ -119,7 +119,7 @@ import {
   type AiItem,
 } from "@/lib/ai";
 import { VoiceAgentCall } from "@/components/voice-agent-call";
-import { loadVoiceAgentSdk } from "@/lib/voice-agent";
+import { loadVoiceAgentSdk, voiceUserContext } from "@/lib/voice-agent";
 import {
   executeApprovedAction,
   undoExecutedAction,
@@ -2312,6 +2312,10 @@ function Body({
    *  the live words stand; only actionable errors (sign in, quota, setup) are surfaced. */
   const [voiceAgentOpen, setVoiceAgentOpen] = useState(false);
   const [voiceAgentAvailable, setVoiceAgentAvailable] = useState(false);
+  const voiceAgentSummary =
+    `Today so far: ${Math.round(meals.reduce((sum, m) => sum + m.kcal, 0))} kcal logged, ` +
+    `${waterTodayMl} ml water. Answer nutrition, workout and progress questions from this summary; ` +
+    `for logging, tell the user to use the chat below and tap Apply on any proposal.`;
 
   useEffect(() => {
     let cancelled = false;
@@ -3560,11 +3564,13 @@ function Body({
           getToken={getIdToken}
           userId={user.uid}
           languageCode={voiceLanguageCode}
-          contextSummary={
-            `Today so far: ${Math.round(meals.reduce((sum, m) => sum + m.kcal, 0))} kcal logged, ` +
-            `${waterTodayMl} ml water. Answer nutrition, workout and progress questions from this summary; ` +
-            `for logging, tell the user to use the chat below and tap Apply on any proposal.`
-          }
+          contextSummary={voiceAgentSummary}
+          variables={{
+            operating_mode: "general_assistant",
+            editor_context: voiceAgentSummary,
+            user_context: voiceUserContext(profile),
+            user_name: user.displayName ?? "",
+          }}
           onClose={() => setVoiceAgentOpen(false)}
         />
       ) : null}

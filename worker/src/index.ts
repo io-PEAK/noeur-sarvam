@@ -1543,26 +1543,72 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
       const bearer = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
       const toolSecret = req.headers.get("x-noeur-editor-secret") ?? req.headers.get("x-api-key") ?? bearer;
       if (toolSecret !== env.VA_EDITOR_SECRET) {
+        console.warn(
+          "editor tool unauthorized",
+          bridgeToolMatch[1],
+          "headers",
+          JSON.stringify([...req.headers.keys()].filter((name) => name !== "authorization")),
+        );
         return json({ ok: false, message: "unauthorized" }, 401);
       }
       let toolBody: Record<string, unknown>;
       try {
         toolBody = (await req.json()) as Record<string, unknown>;
       } catch {
+        console.warn("editor tool rejected", bridgeToolMatch[1], 400, "unreadable json body");
         return json({ ok: false, message: "bad tool arguments" }, 400);
       }
-      const sessionId = String(toolBody.session_id ?? toolBody.editor_session_id ?? toolBody.sessionId ?? "");
-      if (!sessionId) return json({ ok: false, message: "missing editor session" }, 400);
+      let sessionId = String(toolBody.session_id ?? toolBody.editor_session_id ?? toolBody.sessionId ?? "");
+      if (!sessionId) {
+        // Some agent tools (get_editor_context among them) are configured without the session id.
+        // The app keeps one editor session open at a time, so fall back to the live one.
+        sessionId = (await env.USAGE?.get("editor/live").catch(() => null)) ?? "";
+        if (!sessionId) {
+          console.warn(
+            "editor tool rejected",
+            bridgeToolMatch[1],
+            400,
+            "missing session_id",
+            "keys",
+            JSON.stringify(Object.keys(toolBody)).slice(0, 120),
+          );
+          return json({ ok: false, message: "missing editor session: send session_id in the body" }, 400);
+        }
+        console.log("editor tool without session_id", bridgeToolMatch[1], "using the live editor session");
+      }
       const { session_id: _a, editor_session_id: _b, sessionId: _c, type: _t, ...rest } = toolBody;
       const tool = bridgeToolMatch[1];
-      const enqueued = await bridgeCall(env, sessionId, "/enqueue", { tool, args: { type: tool, ...rest } });
-      if (enqueued.status !== 200) {
-        return json({ ok: false, message: String(enqueued.data.error ?? "editor tool rejected") }, enqueued.status);
+      const runTool = async (sid: string) => {
+        const enqueued = await bridgeCall(env, sid, "/enqueue", { tool, args: { type: tool, ...rest } });
+        if (enqueued.status !== 200) return { ok: false as const, status: enqueued.status, data: enqueued.data };
+        const actionId = String(enqueued.data.actionId ?? "");
+        const waited = await bridgeCall(env, sid, "/wait", { actionId, timeoutMs: 25_000 });
+        const result = (waited.data.result as Record<string, unknown> | undefined) ?? { ok: false, message: "editor did not respond" };
+        return { ok: true as const, result };
+      };
+      let attempt = await runTool(sessionId);
+      if (!attempt.ok) {
+        // A stale or template-shaped session id still lands here; retry once on the live session.
+        const live = (await env.USAGE?.get("editor/live").catch(() => null)) ?? "";
+        if (live && live !== sessionId) {
+          console.warn("editor tool retry on live session", tool, attempt.status, JSON.stringify(attempt.data).slice(0, 160));
+          sessionId = live;
+          attempt = await runTool(sessionId);
+        }
       }
-      const actionId = String(enqueued.data.actionId ?? "");
-      const waited = await bridgeCall(env, sessionId, "/wait", { actionId, timeoutMs: 25_000 });
-      const result = (waited.data.result as Record<string, unknown> | undefined) ?? { ok: false, message: "editor did not respond" };
-      return json(result);
+      if (!attempt.ok) {
+        console.warn(
+          "editor tool rejected",
+          tool,
+          attempt.status,
+          JSON.stringify(attempt.data).slice(0, 200),
+          "args",
+          JSON.stringify(rest).slice(0, 300),
+        );
+        return json({ ok: false, message: String(attempt.data.error ?? "editor tool rejected") }, attempt.status);
+      }
+      console.log("editor tool", tool, JSON.stringify(attempt.result).slice(0, 240));
+      return json(attempt.result);
     }
     const bridgeAuth = req.headers.get("authorization") ?? "";
     const bridgeToken = bridgeAuth.startsWith("Bearer ") ? bridgeAuth.slice(7) : "";
@@ -1588,6 +1634,7 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
       const sessionId = crypto.randomUUID();
       const created = await bridgeCall(env, sessionId, "/init", { sessionId, uid: bridgeUid, mode: parsed.mode, draftBinding: parsed.draftBinding });
       if (created.status !== 200) return json({ error: "session unavailable" }, created.status);
+      await env.USAGE?.put("editor/live", sessionId, { expirationTtl: 3600 }).catch(() => undefined);
       return json({ sessionId });
     }
     const sessionId = bridgeActions
@@ -1617,6 +1664,9 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
     }
     if (bridgeEnd && req.method === "POST") {
       await bridgeCall(env, sid, "/end", {});
+      if ((await env.USAGE?.get("editor/live").catch(() => null)) === sid) {
+        await env.USAGE?.put("editor/live", "", { expirationTtl: 60 }).catch(() => undefined);
+      }
       return json({ ended: true });
     }
     return json({ error: "method" }, 405);

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View, type StyleProp, type TextStyle } from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -16,7 +16,7 @@ import { AgentLabelShimmer, useReduceMotion } from "@/components/ui/ai-status";
 import { ConnectingDots } from "@/components/ui/connecting-dots";
 import { GlassButton } from "@/components/ui/glass-button";
 import { useAppTheme } from "@/theme/theme-context";
-import type { VoiceStatusKind } from "@/lib/plan-editor-voice";
+import type { VoiceBubble, VoiceStatusKind } from "@/lib/plan-editor-voice";
 
 export interface EditorVoiceOrbProps {
   visible: boolean;
@@ -25,6 +25,8 @@ export interface EditorVoiceOrbProps {
   agentState: string;
   /** True once the agent has spoken in this session; "listening" before that reads as connecting. */
   hasSpoken?: boolean;
+  /** Recent agent outcomes, newest last, shown word by word in bubbles on the small orb. */
+  bubbles?: VoiceBubble[];
   statusText: string | null;
   statusKind: VoiceStatusKind | null;
   transcript: string | null;
@@ -39,6 +41,7 @@ export interface EditorVoiceOrbProps {
   onMinimize: () => void;
   onStart: () => void;
   onEnd: () => void;
+  onInterrupt: () => void;
   onToggleMute: () => void;
   onDecideConfirmation: (approved: boolean) => void;
 }
@@ -49,9 +52,16 @@ const VOICE_GREEN = "#4ADE80";
 /** Reveal one more caption word every this many ms, like live subtitles. */
 const CAPTION_WORD_MS = 130;
 
-/** Shows the agent's words one at a time while it speaks. Remount (key) when the text changes. */
-function StreamingCaption({ text }: { text: string }) {
-  const { colors: c } = useAppTheme();
+/** Reveals words one at a time, like live subtitles. Remount (key) when the text changes. */
+function StreamingWords({
+  text,
+  style,
+  numberOfLines,
+}: {
+  text: string;
+  style: StyleProp<TextStyle>;
+  numberOfLines: number;
+}) {
   const reduce = useReduceMotion();
   const words = useMemo(() => text.split(/\s+/).filter(Boolean), [text]);
   const [shown, setShown] = useState(reduce ? words.length : 0);
@@ -63,10 +73,16 @@ function StreamingCaption({ text }: { text: string }) {
   }, [reduce, shown, words.length]);
 
   return (
-    <Text numberOfLines={3} style={[styles.caption, { color: c.textSecondary }]} accessibilityLabel={text}>
+    <Text numberOfLines={numberOfLines} style={style} accessibilityLabel={text}>
       {words.slice(0, Math.max(1, shown)).join(" ")}
     </Text>
   );
+}
+
+/** Shows the agent's words one at a time while it speaks. */
+function StreamingCaption({ text }: { text: string }) {
+  const { colors: c } = useAppTheme();
+  return <StreamingWords text={text} style={[styles.caption, { color: c.textSecondary }]} numberOfLines={3} />;
 }
 
 const CALL_START_SOUND = require("../../assets/sounds/call-start.mp3");
@@ -251,7 +267,7 @@ export function EditorVoiceOrb(props: EditorVoiceOrbProps) {
         </View>
         <View style={styles.orbWrap}>
           <Pressable
-            onPress={props.active ? undefined : props.onStart}
+            onPress={props.active ? (props.agentState === "speaking" ? props.onInterrupt : undefined) : props.onStart}
             accessibilityRole="button"
             accessibilityLabel="Talk to Noeur"
             hitSlop={12}
@@ -311,6 +327,39 @@ export function EditorVoiceOrb(props: EditorVoiceOrbProps) {
             <ConfirmRow confirmation={props.confirmation} onDecide={props.onDecideConfirmation} compact />
           </Animated.View>
         ) : null}
+        {props.agentState === "speaking" || !props.bubbles?.length
+          ? null
+          : props.bubbles.map((bubble, i, list) => (
+              <Animated.View
+                key={bubble.nonce}
+                entering={entering}
+                exiting={exiting}
+                style={[
+                  styles.bubble,
+                  bubble.kind === "error"
+                    ? { backgroundColor: c.redSoft, borderColor: c.red }
+                    : { backgroundColor: c.surfaceElevated, borderColor: c.separator },
+                ]}
+              >
+                <StreamingWords
+                  key={`${bubble.nonce}-words`}
+                  text={bubble.text}
+                  style={[styles.bubbleText, { color: bubble.kind === "error" ? c.red : c.text }]}
+                  numberOfLines={4}
+                />
+                {i === list.length - 1 ? (
+                  <View
+                    style={[
+                      styles.bubbleTail,
+                      {
+                        backgroundColor: bubble.kind === "error" ? c.redSoft : c.surfaceElevated,
+                        borderColor: bubble.kind === "error" ? c.red : c.separator,
+                      },
+                    ]}
+                  />
+                ) : null}
+              </Animated.View>
+            ))}
         {statusText ? (
           <Animated.View
             key={statusText}
@@ -375,6 +424,29 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   confirmPill: { borderRadius: 18, paddingHorizontal: 12, paddingVertical: 9, maxWidth: 260 },
+  bubble: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    maxWidth: 236,
+    shadowColor: "#000000",
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  bubbleText: { fontSize: 13.5, fontWeight: "500", lineHeight: 18 },
+  bubbleTail: {
+    position: "absolute",
+    right: 22,
+    bottom: -5,
+    width: 10,
+    height: 10,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    transform: [{ rotate: "45deg" }],
+  },
   statusRow: { flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1 },
   statusText: { fontWeight: "600", letterSpacing: -0.1, flexShrink: 1 },
   micDot: { position: "absolute", top: 2, right: 2, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },

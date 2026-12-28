@@ -53,6 +53,8 @@ const validActions: EditorAction[] = [
   { type: "select_exercise_result", position: 1 },
   { type: "select_exercise_result", name: "Bench dip" },
   { type: "add_exercise", name: "Bench press", sets: 3, reps: 12, weight: 40, durationMin: 10, details: "slow", group: "Chest" },
+  { type: "add_exercise", name: "Push ups", sets: 3, reps: "8-15" },
+  { type: "add_exercise", name: "Plank", sets: 3, reps: "30-60 sec" },
   { type: "update_exercise", id: "e1", sets: 4, reps: 10, weight: 45, durationMin: 15, details: "pause" },
   { type: "remove_exercise", name: "Push-ups" },
   { type: "reorder_exercise", id: "e1", toIndex: 2 },
@@ -71,6 +73,24 @@ for (const action of validActions) {
   assert.ok(shaped, `valid action rejected: ${JSON.stringify(action)}`);
   assert.equal(shaped.type, action.type);
 }
+
+// Model spellings: lowercase slot, unit words and null optionals all normalise.
+const loose = validateEditorAction({
+  type: "add_food",
+  name: "paneer",
+  qty: 150,
+  unit: "grams",
+  slot: "lunch",
+  day: null,
+} as unknown);
+assert.deepEqual(loose, { type: "add_food", name: "paneer", qty: 150, unit: "g", slot: "Lunch" });
+// Numeric strings ("150") coerce to numbers.
+assert.deepEqual(validateEditorAction({ type: "add_food", name: "paneer", qty: "150", unit: "g" }), {
+  type: "add_food",
+  name: "paneer",
+  qty: 150,
+  unit: "g",
+});
 
 const invalidActions: unknown[] = [
   null,
@@ -91,7 +111,7 @@ const invalidActions: unknown[] = [
   { type: "add_food", name: "x".repeat(81) },
   { type: "add_food", name: "paneer", qty: 0 },
   { type: "add_food", name: "paneer", qty: 5001 },
-  { type: "add_food", name: "paneer", qty: "150" },
+  { type: "add_food", name: "paneer", qty: "a lot" },
   { type: "add_food", name: "paneer", qty: Number.NaN },
   { type: "add_food", name: "paneer", qty: Number.POSITIVE_INFINITY },
   { type: "add_food", name: "paneer", unit: "bucket" },
@@ -119,6 +139,8 @@ const invalidActions: unknown[] = [
   { type: "add_exercise", name: "Bench press", sets: 0 },
   { type: "add_exercise", name: "Bench press", sets: 21 },
   { type: "add_exercise", name: "Bench press", reps: 501 },
+  { type: "add_exercise", name: "Bench press", reps: "lots" },
+  { type: "add_exercise", name: "Bench press", reps: "8-15-20" },
   { type: "add_exercise", name: "Bench press", weight: -1 },
   { type: "add_exercise", name: "Bench press", weight: 501 },
   { type: "add_exercise", name: "Bench press", durationMin: 0 },
@@ -164,6 +186,11 @@ for (const t of EDITOR_ACTION_TYPES) {
   assert.equal(editorActionAllowed("general", t), ["get_plan_summary", "get_editor_context"].includes(t), `general allowlist for ${t}`);
 }
 assert.deepEqual([...EDITOR_MODE_ACTIONS.general].sort(), ["get_editor_context", "get_plan_summary"]);
+// Saving the draft is a real tool in both editors, never in general mode.
+assert.ok(validateEditorAction({ type: "save_plan" }));
+assert.equal(editorActionAllowed("diet", "save_plan"), true);
+assert.equal(editorActionAllowed("workout", "save_plan"), true);
+assert.equal(editorActionAllowed("general", "save_plan"), false);
 
 // ---------------------------------------------------------------------------
 // 3. Shared dispatcher: rejected actions leave state unchanged; confirmations gate bulk edits.
@@ -248,6 +275,14 @@ for (const action of [
   assert.deepEqual(out.navigate, { day: 0, slot: "Lunch" });
 }
 
+// An add with no stated amount reports the serving the app assumed, never leaving the agent to guess.
+{
+  const out = applyEditorAction({ type: "add_food", name: "curd", slot: "Lunch" }, ctxFor("diet"));
+  assert.equal(out.ok, true);
+  assert.match(out.message, /no amount was given/i);
+  assert.match(out.message, /150 g/);
+}
+
 // Spoken correction: "200 g paneer, actually make that 150 g" updates the quantity in place.
 {
   const out = applyEditorAction({ type: "update_food", name: "paneer", qty: 150, unit: "g" }, ctxFor("diet"));
@@ -274,6 +309,50 @@ for (const action of [
   assert.match(out.message, /more than one/i);
   unchanged(before, out.drafts);
 }
+// Same exercise on several days: day, the open day, and the last add each resolve the match.
+{
+  const drafts: PlanDay[] = [
+    day([], { title: "A", exercises: [{ id: "x1", text: "Push-ups: 3 × 15" }] }),
+    day([]),
+    day([], { title: "B", exercises: [{ id: "x2", text: "Push-ups: 3 × 15" }] }),
+    day([]),
+    day([]),
+    day([]),
+    day([]),
+  ];
+  const ambiguous = applyEditorAction({ type: "remove_exercise", name: "Push-up" }, ctxFor("workout", { drafts, index: 3 }));
+  assert.equal(ambiguous.ok, false);
+  assert.match(ambiguous.message, /more than one/i);
+  const byDay = applyEditorAction({ type: "remove_exercise", name: "Push-up", day: 2 }, ctxFor("workout", { drafts }));
+  assert.equal(byDay.ok, true);
+  assert.equal(byDay.drafts![2].workout!.exercises!.length, 0);
+  const byRecent = applyEditorAction({ type: "remove_exercise", name: "Push-up" }, ctxFor("workout", { drafts, lastAddedId: "x2" }));
+  assert.equal(byRecent.ok, true);
+  assert.equal(byRecent.drafts![2].workout!.exercises!.length, 0);
+  assert.equal(byRecent.drafts![0].workout!.exercises!.length, 1);
+  const onOpenDay = applyEditorAction({ type: "remove_exercise", name: "Push-up" }, ctxFor("workout", { drafts, index: 0 }));
+  assert.equal(onOpenDay.ok, true);
+  assert.equal(onOpenDay.drafts![0].workout!.exercises!.length, 0);
+  // Adding the same line again is reported, not duplicated.
+  const dup = applyEditorAction({ type: "add_exercise", name: "Bench press", sets: 3, reps: 12 }, ctxFor("workout"));
+  assert.equal(dup.ok, true);
+  assert.match(dup.message, /already in Monday workout/i);
+  assert.equal(dup.stateChanged, false);
+  const added = applyEditorAction({ type: "add_exercise", name: "Crunches", sets: 3, reps: 15 }, ctxFor("workout"));
+  assert.equal(added.stateChanged, true);
+  assert.ok(added.addedId);
+}
+
+// The rest flag and the day of an item tool survive what the model types.
+{
+  const off = validateEditorAction({ type: "set_workout_rest", rest: "False", day: 1 });
+  assert.ok(off);
+  assert.equal((off as { rest?: boolean }).rest, false);
+  assert.ok(validateEditorAction({ type: "set_workout_rest", rest: "TRUE", day: 0 }));
+  assert.ok(validateEditorAction({ type: "remove_exercise", name: "Push-up", day: 6 }));
+  assert.ok(validateEditorAction({ type: "update_exercise", name: "Push-up", day: 6, reps: 12 }));
+}
+
 // Remove and move.
 {
   const removed = applyEditorAction({ type: "remove_food", name: "dal" }, ctxFor("diet"));
