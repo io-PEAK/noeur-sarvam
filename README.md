@@ -15,6 +15,8 @@
     &nbsp;·&nbsp;
     <a href="https://drive.google.com/file/d/1M5UP1kbFz-cJMA2HRJWJZH2pX2XH-wdc/view?usp=drive_link"><b>Watch Demo Video</b></a>
     &nbsp;·&nbsp;
+    <a href="#-video-walkthroughs"><b>Video Walkthroughs</b></a>
+    &nbsp;·&nbsp;
     <a href="https://github.com/io-PEAK/noeur-sarvam/releases/tag/v1.0.0-hackathon">Release Notes</a>
     &nbsp;·&nbsp;
     <a href="docs/api.md">API Docs</a>
@@ -30,6 +32,21 @@
 ![Firebase](https://img.shields.io/badge/Firebase-FFCA28?style=flat-square&logo=firebase&logoColor=black)
 
 </div>
+
+---
+
+## Contents
+
+- [The Problem](#the-problem)
+- [What Makes Noeur Different](#what-makes-noeur-different)
+- [Screenshots](#-screenshots)
+- [Video Walkthroughs](#-video-walkthroughs)
+- [Sarvam AI Workflows — all 11 integrations](#-sarvam-ai-workflows-all-11-integrations)
+- [Concise Architecture](#-concise-architecture)
+- [3-Minute Judge Walkthrough](#-3-minute-judge-walkthrough)
+- [Research-Backed Nutrition Math](#-research-backed-nutrition-math)
+- [Reproducible Setup](#-reproducible-setup)
+- [Security Snapshot](#security-snapshot)
 
 ---
 
@@ -54,7 +71,7 @@ Noeur pairs a **730-dish offline Indian food catalogue** with **11 Sarvam AI int
 | **10 Indian languages (+ English/Hinglish)** | Dictation, translation, and spoken replies across Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Urdu, Malayalam, and Punjabi (`src/lib/voice-languages.ts`).                                               |
 | **Offline-first food catalogue**             | Instant zero-network search over all 730 dishes on-device; Open Food Facts queries live as a secondary source for packaged goods and barcodes.                                                                          |
 | **Confirmation-based AI actions**            | The assistant may only _propose_ at most one structured action per turn. Meals, water, weights, sleep, and targets are written only after an explicit tap.                                                              |
-| **Voice-operable plan editors**              | A floating orb in the diet and workout editors edits the draft live through 25 scoped Voice Agents API tools (`docs/voice-editor.md`). Every action is schema-validated on-device, destructive bulk actions need an in-app Allow tap, and saving stays with the Save button. |
+| **Voice-operable plan editors**              | A floating orb in the diet and workout editors edits the draft live through 26 scoped Voice Agents API tools (`docs/voice-editor.md`). Every action is schema-validated on-device, destructive bulk actions need an in-app Allow tap, and saving happens only through the Save button or an explicit `save_plan`. |
 | **Talk live + a coach that talks back**      | Real-time Voice Agents calls from the chat menu ("Talk live") and the workout coach page ("Talk to coach"), proxied through the Worker so no agent key ships in the app. The coach also walks sets with a rest timer and Bulbul spoken cues, plus offline guided audio dubbed into 4 languages. |
 | **Consent-gated weekly report**              | Analyze's weekly report is written by a deployed Cowork agent from numbers-only weekly aggregates — sent only after an explicit consent tap, with no food names or personal details (`docs/cowork-weekly-report.md`).                                    |
 
@@ -99,6 +116,52 @@ Noeur pairs a **730-dish offline Indian food catalogue** with **11 Sarvam AI int
 
 ---
 
+## <img src="images/icons/screenshots.svg" width="18" height="18" valign="middle"/> &nbsp; Video Walkthroughs
+
+Three unedited screen recordings from the preview build (`v1.2.0-preview`). Each one is a real
+session on a phone — no scripted mock-ups.
+
+### 1. Document AI — packaged-food label photo and PDF diet-plan import
+
+<video src="https://github.com/io-PEAK/noeur-sarvam/raw/main/web/demo/document-ai-label-and-pdf.mp4" controls muted playsinline width="320"></video>
+
+*[Download / open the recording](web/demo/document-ai-label-and-pdf.mp4) · 64 s*
+
+What happens in the clip:
+
+- A photo of a packaged label (Amul Taaza toned milk carton) is attached in **Ask Noeur**. **Document AI** (`sarvam-vision`) extracts the product name and per-100 g macros — 58 kcal, 3 g protein, 4.8 g carbs, 3 g fat — and the reply ties it to what is already logged: _"you've already had 250 ml of milk at breakfast, so 200 ml adds roughly 116 kcal and 6 g protein."_ The user declines the log (`no logging`) and nothing is written.
+- A PDF diet plan (`sample-diet-plan.pdf`) is attached next. **Document AI** extracts the text, the on-device parser turns it into a structured week, and the assistant offers an **Apply this plan** card — 4 days, 14 meals, about 1,400 kcal a day, with unpriced items called out honestly instead of guessed.
+- Saying _"Make this plan fit my 2,190 kcal target, keep the same meals and adjust the portions"_ raises the plan to the user's real target before applying; **Apply** then walks through _Apply this plan → Read your plan → Added meals → Save to your week_, ending with 14 meals written to the week.
+
+### 2. Voice Agents — a live, grounded conversation ("Talk live")
+
+<video src="https://github.com/io-PEAK/noeur-sarvam/raw/main/web/demo/voice-agent-talk-live.mp4" controls muted playsinline width="320"></video>
+
+*[Download / open the recording](web/demo/voice-agent-talk-live.mp4) · 69 s*
+
+What happens in the clip:
+
+- **Talk live** opens the full-screen **Noeur Assistant** call. The orb moves through **Listening → Thinking → Speaking** while the SDK streams audio; a tap on the orb cuts the agent off and hands the turn back to the microphone.
+- _"Two roti, one katori dal for lunch"_ is understood as Indian portions, logged through the ordinary Apply card (`Log this meal · 540 kcal · Applied`), and the log entry is undoable like any manual one.
+- The conversation switches to Hindi mid-call — _"Breakfast mein kya khaya tha?"_ — and the answer comes back spoken and written from the day's real entries (banana, oats, milk, peanut butter).
+- _"How many total kilocalories have I eaten so far today?"_ → **1,151 kcal from 2 logged meals**, read from the same on-device day totals the Home screen shows, not from the model's memory.
+
+### 3. Voice Agents — editing a plan draft by voice in the plan editor
+
+<video src="https://github.com/io-PEAK/noeur-sarvam/raw/main/web/demo/voice-plan-editor.mp4" controls muted playsinline width="320"></video>
+
+*[Download / open the recording](web/demo/voice-plan-editor.mp4) · 93 s*
+
+What happens in the clip:
+
+- The floating orb in the plan editor opens the **Noeur Assistant** overlay. While the agent works, the overlay shrinks to the footer orb so the draft stays visible — you watch **Adding paneer…** then the row appear in **Dinner**.
+- _"Add some paneer"_ lands 35 g paneer on Sunday dinner through the `add_food` tool; the macro header updates live from 3,277 → 3,610 → 3,700 kcal and protein from 180.1 → 192.8 g as more items are added.
+- A catalogue search adds **Sweetened yogurt (Shrikhand)**, then _"100 g"_ corrects the portion in place (`update_food`) — the same rules the manual editor enforces, validated on-device before anything changes.
+- The assistant's words build word by word under the orb; the change surface stays honest: the footer reads **Unsaved** with **Save daily plan** until you ask it to save, and `save_plan` is the only way the agent can ever write the week.
+- Ending the call (_"Now leave it"_) leaves the draft exactly as it was — undo, Allow-on-destructive and Save still belong to the user.
+
+---
+
 ## <img src="images/icons/features.svg" width="18" height="18" valign="middle"/> &nbsp; Sarvam AI Workflows (All 11 Integrations)
 
 All model IDs are centralized in [sarvam-models.ts](sarvam-models.ts) and invoked server-side from [worker/src/sarvam.ts](worker/src/sarvam.ts). `SARVAM_API_KEY` never ships in the app bundle. Full per-product status (implemented / live-verified / blocked) is in [docs/sarvam-integrations.md](docs/sarvam-integrations.md).
@@ -130,7 +193,7 @@ flowchart LR
     CW --> W
     U -->|Talk live (chat menu)| VA["Voice Agents (Samvaad)<br/>signed URL via worker proxy"]
     U -->|Editor orb (plan editors)| VA
-    VA -->|25 API tools| BR["Editor bridge (Durable Object)<br/>session-bound, schema-validated"]
+    VA -->|26 API tools| BR["Editor bridge (Durable Object)<br/>session-bound, schema-validated"]
     BR -->|draft actions| APP
     GEN["scripts/content-studio"] -->|offline dubbing job| DUB["Content Studio (Dubbing API)<br/>guided audio assets"]
     DUB --> APP
@@ -147,7 +210,7 @@ flowchart LR
 | 7   | **Sarvam Prism**        | `sarvam-prism`      | `POST /v1/decisions` + auto-triage                 | Runs via `/v2/systemone` on every text turn to detect missing portion sizes or ambiguous items before proposing a log action.                                               |
 | 8   | **Document AI**         | `sarvam-vision`     | `POST /v1/document/extract`                        | Async extract + poll (`/doc-ai/v1/job/extract`) for structured nutrition labels and PDF diet plans.                                                                         |
 | 9   | **Content Studio**      | Dubbing API         | `scripts/content-studio/generate-guided-audio.mts` | One English guided-workout narration dubbed (voice-cloned) into Hindi, Tamil, Telugu and Bengali as bundled reusable assets (`assets/guided-audio/` + `provenance.json`), played from the workout coach page. |
-| 10  | **Voice Agents**        | Samvaad RN SDK      | `GET /v1/voice-agent/orgs/{org}/workspaces/{ws}/apps/{app}/url` (worker proxy) + `/v1/voice-agent/session`, `/actions`, `/actions/result`, `/session/end`, `/tools/{tool}` | Real-time conversational fitness assistant: read-only "Talk live" in the chat menu, and a floating orb inside the diet and workout plan editors that edits the draft live through 25 scoped API tools, with app-controlled confirmation and undo. Needs the dashboard agent + API tools + Worker secrets from docs/voice-editor.md. |
+| 10  | **Voice Agents**        | Samvaad RN SDK      | `GET /v1/voice-agent/orgs/{org}/workspaces/{ws}/apps/{app}/url` (worker proxy) + `/v1/voice-agent/session`, `/actions`, `/actions/result`, `/session/end`, `/tools/{tool}` | Real-time conversational fitness assistant: read-only "Talk live" in the chat menu, and a floating orb inside the diet and workout plan editors that edits the draft live through 26 scoped API tools, with app-controlled confirmation and undo. Needs the dashboard agent + API tools + Worker secrets from docs/voice-editor.md. |
 | 11  | **Cowork**              | `noeur-weekly-report` agent | `POST /v1/analyze/weekly-report`       | Weekly fitness report in Analyze (nutrition, hydration, workouts, consistency, trend) written by a deployed Cowork agent from consent-gated, numbers-only aggregates. See docs/cowork-weekly-report.md. |
 
 ### Key End-to-End Flows
@@ -160,7 +223,7 @@ flowchart LR
 - **Workout coach** — The workout card's play button opens a full-screen coach page that walks the day's actual exercises set by set: current exercise and set, a 60-second rest timer between sets, next up, pause / skip / done controls, and spoken cues through **Bulbul** in the user's language (cached per cue). Finishing an exercise's last set ticks it on the card. "Talk to coach" opens a live **Voice Agents** call grounded in the workout, and the **Content Studio** guided audio (`assets/guided-audio/`, generated offline by `scripts/content-studio/generate-guided-audio.mts` with Bulbul + the Dubbing API) stays available inside the coach page.
 - **Weekly report (Cowork)** — In Analyze (week view), "Make my weekly report" asks for consent, sends only validated weekly aggregates (averages, water days, workouts, sleep, weight change) to `POST /v1/analyze/weekly-report`, and a deployed **Cowork** agent writes the report. No food names or personal details leave the device.
 - **Talk live (Voice Agents)** — The chat menu's "Talk live" entry (shown only when the worker reports the agent configured) starts a real-time **Sarvam Voice Agents** call via the RN SDK through the worker's signed-URL proxy, grounded in a today-summary variable. Existing voice notes and text chat are unchanged; logging still happens only through Apply cards.
-- **Voice-editable plan editor (Voice Agents)** — In the diet and workout plan editors a floating blue orb expands into the voice conversation. The agent calls 25 session-scoped API tools through the Worker's Durable Object bridge; the app validates every action against the shared editor contract, applies it to the same draft the manual editor uses, and returns the real result. The panel collapses while actions run so the user watches the plan change, destructive bulk actions require an in-app Allow tap, and saving stays under the Save button. Architecture, capability matrix, tool definitions, security model and dashboard setup: [docs/voice-editor.md](docs/voice-editor.md).
+- **Voice-editable plan editor (Voice Agents)** — In the diet and workout plan editors a floating blue orb expands into the voice conversation. The agent calls 26 session-scoped API tools through the Worker's Durable Object bridge; the app validates every action against the shared editor contract, applies it to the same draft the manual editor uses, and returns the real result. The panel collapses while actions run so the user watches the plan change, destructive bulk actions require an in-app Allow tap, and saving stays under the Save button. Architecture, capability matrix, tool definitions, security model and dashboard setup: [docs/voice-editor.md](docs/voice-editor.md).
 
 ### How Each of the 11 Products Is Used
 
@@ -173,10 +236,10 @@ flowchart LR
 - **7. Sarvam Prism (`sarvam-prism`, via `/v2/systemone` plus `POST /v1/decisions`)** — Ambiguity triage on every text turn: if a message lacks a portion size or names an ambiguous item (score ≥ 0.65), Prism injects a clarification directive so Sarvam 105B asks _"how much paneer?"_ instead of guessing a log entry.
 - **8. Document AI (`sarvam-vision`, `POST /v1/document/extract`)** — Async extract-and-poll (`/doc-ai/v1/job/extract`) behind two composer attachments: packaged-food **label photos** become structured product name, serving size and macros; **PDF diet plans** become extracted text fed to the on-device parser (`src/lib/plan-parser.ts`). Noeur never generates unsolicited diet plans.
 - **9. Content Studio (Dubbing API, `POST /dubbing/jobs`)** — Not used at runtime: an offline script (`scripts/content-studio/generate-guided-audio.mts`) voice-clones one Bulbul English guided-workout narration into Hindi, Tamil, Telugu and Bengali. The exports are bundled as small mono MP3s with a `provenance.json` (job id + SHA-256 per asset) and played offline from the workout coach page, so users never trigger per-minute dubbing charges.
-- **10. Voice Agents (Samvaad, `@sarvam/voice-agents-sdk` over `react-native-audio-api`)** — Real-time spoken conversations. The app fetches a signed URL through the Worker's proxy (`GET /v1/voice-agent/orgs/{org}/workspaces/{ws}/apps/{app}/url`; Firebase token verified, Voice Agents key stays server-side), powering read-only **Talk live** in the chat menu, **Talk to coach** in the workout coach, and the plan editors' floating orb, which edits the draft through 25 session-scoped API tools over the Durable Object editor bridge. Hidden until `/health` reports `voiceAgent`/`editorVoice`.
+- **10. Voice Agents (Samvaad, `@sarvam/voice-agents-sdk` over `react-native-audio-api`)** — Real-time spoken conversations. The app fetches a signed URL through the Worker's proxy (`GET /v1/voice-agent/orgs/{org}/workspaces/{ws}/apps/{app}/url`; Firebase token verified, Voice Agents key stays server-side), powering read-only **Talk live** in the chat menu, **Talk to coach** in the workout coach, and the plan editors' floating orb, which edits the draft through 26 session-scoped API tools over the Durable Object editor bridge. Hidden until `/health` reports `voiceAgent`/`editorVoice`.
 - **11. Cowork (`noeur-weekly-report` agent, Managed Agents REST, `POST /v1/analyze/weekly-report`)** — Writes the Analyze weekly report (nutrition, hydration, workouts, consistency, trend). The app sends only validated, numbers-only weekly aggregates — no food names or personal details — and only after an explicit consent tap (the Worker rejects the call without `consent: true`). Provisioned by `scripts/cowork/provision-weekly-agent.mts`; hidden until `COWORK_AGENT_ID` is set.
 
-### Voice Agent Tool Calls — What You Can Say and Get Done (All 25)
+### Voice Agent Tool Calls — What You Can Say and Get Done (All 26)
 
 In the plan editors the agent changes the draft by calling API tools (`POST /v1/voice-agent/tools/{tool}`) through the session-bound Durable Object bridge; the app schema-validates every call and returns the real result, so the agent only claims success after the app confirms it. In general **Talk live** mode it has **no editor tools** — it answers read-only questions from `today_summary`, and any logging still goes through the chat Apply cards.
 
@@ -187,6 +250,7 @@ In the plan editors the agent changes the draft by calling API tools (`POST /v1/
 - `navigate_day` — switches the visible weekday (Mon = 0 … Sun = 6). ("Monday ka breakfast dikhao" also calls `navigate_meal`.)
 - `clear_search` — clears the food/exercise search field. ("Clear the search.")
 - `undo` / `redo` — step the draft back/forward; voice actions within 6 seconds group into one undo step. ("Undo." / "Redo.")
+- `save_plan` — saves the week, exactly like the Save button, and only when you ask for it. ("Save my plan.")
 - `confirm_action` — after a destructive bulk call returns `needsConfirmation`, this checks the outcome once _you_ tap **Allow** in the app; the agent can never approve itself.
 
 **Diet editor**
@@ -213,7 +277,7 @@ In the plan editors the agent changes the draft by calling API tools (`POST /v1/
 - `set_workout_rest` — marks a day workout/rest. ⚠️ Removing an existing workout needs your in-app **Allow** tap.
 - `copy_workout` — copies a workout to another day. ⚠️ Overwriting an existing workout needs your in-app **Allow** tap.
 
-**Rules the agent works under:** it may chain several tools for one instruction (search → select → add → fix quantities); suggestions and questions are answered from `get_editor_context`/search results without changing anything; stale or ambiguous targets fail with a re-check message instead of guessing; and it edits the in-memory **draft only** — nothing persists until you tap **Save**. Full parameters, limits and the security model: [docs/voice-editor.md](docs/voice-editor.md#5-tool-definitions).
+**Rules the agent works under:** it may chain several tools for one instruction (search → select → add → fix quantities); suggestions and questions are answered from `get_editor_context`/search results without changing anything; stale or ambiguous targets fail with a re-check message instead of guessing; and it edits the in-memory **draft only** — nothing persists until you tap **Save** or say "save my plan" (then it calls `save_plan`, which is the button). Full parameters, limits and the security model: [docs/voice-editor.md](docs/voice-editor.md#5-tool-definitions).
 
 ---
 
@@ -244,7 +308,7 @@ Detailed references live in [`docs/`](docs/):
 - [docs/sarvam-integrations.md](docs/sarvam-integrations.md) — all 11 Sarvam products: actual usage, verification status, setup steps.
 - [docs/voice-editor.md](docs/voice-editor.md) — voice architecture, editor bridge, capability matrix, and security model.
 - [docs/voice-agents-setup.md](docs/voice-agents-setup.md) — step-by-step Voice Agents (Samvaad) agent and Worker-secret setup.
-- [docs/voice-agents-genie-tools.md](docs/voice-agents-genie-tools.md) — paste-ready Genie prompt that creates all 25 editor API tools.
+- [docs/voice-agents-genie-tools.md](docs/voice-agents-genie-tools.md) — paste-ready Genie prompt that creates all 26 editor API tools.
 - [docs/cowork-weekly-report.md](docs/cowork-weekly-report.md) — Cowork weekly-report workflow and provisioning.
 - [docs/deployment.md](docs/deployment.md) — EAS build profiles, Worker secrets, release pipeline, and APK SHA-256.
 
@@ -256,9 +320,9 @@ Detailed references live in [`docs/`](docs/):
 2. **Search offline** — Open **Food**, search _dal_, _paneer_, or _dosa_, and filter by native serving unit (_bowl_, _roti_, _idli_). Zero network needed.
 3. **Log by voice or orb** — Open **Ask Noeur**, tap the blue waveform button, and say _"2 roti aur 1 katori dal lunch mein log karo"_ or ask in Hindi, Punjabi, or Tamil. Approve the proposal card before it writes.
 4. **Test ambiguity (Prism)** — Say _"log paneer"_ without a quantity; **Sarvam Prism** flags the missing portion so the assistant asks instead of guessing.
-5. **Scan a label or import a PDF** — Attach a packaged-food label photo or a PDF diet plan from the chat composer to run **Sarvam Document AI** (`sarvam-vision`).
+5. **Scan a label or import a PDF** — Attach a packaged-food label photo or a PDF diet plan from the chat composer to run **Sarvam Document AI** (`sarvam-vision`), then accept the plan card or ask for it to fit your calorie target — recorded end to end in [Video 1](#1-document-ai--packaged-food-label-photo-and-pdf-diet-plan-import).
 6. **Dictate in a search field** — In a plan editor's meal/exercise search or **Food** search, tap the compact mic and say _"paneer tikka, um, one bowl, no sorry, half bowl"_; **Dictate** returns clean editable text, with **Saaras** as fallback.
-7. **Talk live and voice-edit a plan** — From the chat menu open **Talk live** for a real-time **Voice Agents** call, or tap the floating orb in a diet/workout editor and say _"make Wednesday's lunch 2 roti and dal"_ — the draft changes live, destructive changes need an Allow tap, and nothing saves until you tap Save. (Needs a current dev build and a configured agent; see Reproducible Setup below.)
+7. **Talk live and voice-edit a plan** — From the chat menu open **Talk live** for a real-time **Voice Agents** call ([Video 2](#2-voice-agents--a-live-grounded-conversation-talk-live)), or tap the floating orb in a diet/workout editor and say _"make Wednesday's lunch 2 roti and dal"_ — the draft changes live ([Video 3](#3-voice-agents--editing-a-plan-draft-by-voice-in-the-plan-editor)), destructive changes need an Allow tap, and nothing saves until you tap Save or say _"save my plan"_. (Needs a current dev build and a configured agent; see Reproducible Setup below.)
 8. **Follow the workout coach** — Press play on a workout card: the coach walks set by set with a rest timer and **Bulbul** spoken cues, offline **Content Studio** guided audio in your language, and a **Talk to coach** live call.
 9. **Generate the weekly report** — In **Analyze** (week view), tap "Make my weekly report", consent to sharing weekly aggregates, and the **Cowork** agent writes your report. Use the preview APK (`v1.2.0-preview`, linked above) for steps 6–9; the `v1.0.0-hackathon` APK covers steps 1–5.
 
@@ -301,7 +365,7 @@ cd ..
 
 # 3. (Optional) regenerate guided workout audio, and enable live voice calls
 npx tsx scripts/content-studio/generate-guided-audio.mts --langs hi-IN,ta-IN,te-IN,bn-IN
-# Voice Agents: create the agent + key in Indus, add the 25 API tools (Genie prompt in
+# Voice Agents: create the agent + key in Indus, add the 26 API tools (Genie prompt in
 # docs/voice-agents-genie-tools.md), set SARVAM_VOICE_AGENT_API_KEY, VA_EDITOR_SECRET
 # (generate once with: openssl rand -hex 32 — same value in the dashboard tool credential
 # and on the worker) and VOICE_AGENT_ORG_ID/WORKSPACE_ID/APP_ID, then verify:
@@ -313,7 +377,7 @@ npx expo start --dev-client
 
 ### Verification & Testing
 
-Ran directly against this repository via `npm test` (`npx -y tsx scripts/tests/run.mts`):
+Ran directly against this repository via `npm test` (`npx -y tsx scripts/tests/run.mts`) — 43 suites imported, all green:
 
 ```text
 43 / 43 test suites passed
