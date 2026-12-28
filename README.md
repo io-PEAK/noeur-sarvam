@@ -172,9 +172,9 @@ All model IDs are centralized in [sarvam-models.ts](sarvam-models.ts) and invoke
 flowchart LR
     U[User Voice / Text / File] --> W[Cloudflare Worker<br/>Firebase RS256 Auth]
 
-    W -->|/v1/voice/dictate| DICT["Dictate (POST /v2/dictate)<br/>clean text + vocabulary"]
+    W -->|"/v1/voice/dictate"| DICT["Dictate (POST /v2/dictate)<br/>clean text + vocabulary"]
     DICT -.->|fallback| STT["Saaras (saaras:v4)<br/>codemix + dish keyterms"]
-    STT -->|ml-IN / pa-IN| TR["Mayura (mayura:v1)<br/>modern-colloquial translate"]
+    STT -->|"ml-IN / pa-IN"| TR["Mayura (mayura:v1)<br/>modern-colloquial translate"]
     STT --> PR["Sarvam Prism (sarvam-prism)<br/>ambiguity & clarification triage"]
     TR --> PR
     U -->|text turn| PR
@@ -183,19 +183,19 @@ flowchart LR
     LLM -.->|fallback| TF["Token Factory (glm5.3-flash)<br/>open-weight fallback"]
     TF -.->|fallback| FB["Groq / Workers AI"]
 
-    LLM -->|reply + 1 proposal| APP[Approval Card in App]
-    APP -->|Listen / Voice Orb| TTS["Bulbul (bulbul:v4-flash)<br/>per-language spoken reply"]
+    LLM -->|"reply + 1 proposal"| APP[Approval Card in App]
+    APP -->|"Listen / Voice Orb"| TTS["Bulbul (bulbul:v4-flash)<br/>per-language spoken reply"]
 
-    U -->|label photo / diet PDF| DOC["Document AI (sarvam-vision)<br/>async extract + poll"]
+    U -->|"label photo / diet PDF"| DOC["Document AI (sarvam-vision)<br/>async extract + poll"]
     DOC --> APP
 
-    U -->|Analyze weekly report| CW["Cowork agent (noeur-weekly-report)<br/>numbers-only aggregates"]
+    U -->|"Analyze weekly report"| CW["Cowork agent (noeur-weekly-report)<br/>numbers-only aggregates"]
     CW --> W
-    U -->|Talk live (chat menu)| VA["Voice Agents (Samvaad)<br/>signed URL via worker proxy"]
-    U -->|Editor orb (plan editors)| VA
-    VA -->|26 API tools| BR["Editor bridge (Durable Object)<br/>session-bound, schema-validated"]
+    U -->|"Talk live (chat menu)"| VA["Voice Agents (Samvaad)<br/>signed URL via worker proxy"]
+    U -->|"Editor orb (plan editors)"| VA
+    VA -->|"26 API tools"| BR["Editor bridge (Durable Object)<br/>session-bound, schema-validated"]
     BR -->|draft actions| APP
-    GEN["scripts/content-studio"] -->|offline dubbing job| DUB["Content Studio (Dubbing API)<br/>guided audio assets"]
+    GEN["scripts/content-studio"] -->|"offline dubbing job"| DUB["Content Studio (Dubbing API)<br/>guided audio assets"]
     DUB --> APP
 ```
 
