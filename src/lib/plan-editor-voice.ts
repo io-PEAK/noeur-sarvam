@@ -135,8 +135,6 @@ export function usePlanEditorVoice(args: {
   const [expanded, setExpanded] = useState(false);
   const [userMinimized, setUserMinimized] = useState(false);
   const [agentState, setAgentState] = useState("idle");
-  /** True once the agent has spoken in this session; "listening" before that is still connecting. */
-  const [hasSpoken, setHasSpoken] = useState(false);
   const [bubbles, setBubbles] = useState<VoiceBubble[]>([]);
   const [statusText, setStatusText] = useState<string | null>(null);
   const [statusKind, setStatusKind] = useState<VoiceStatusKind | null>(null);
@@ -521,7 +519,6 @@ export function usePlanEditorVoice(args: {
     agentStateRef.current = "idle";
     setActiveSession(false);
     setAgentState("idle");
-    setHasSpoken(false);
     setStatusText(null);
     setStatusKind(null);
     setBubbles([]);
@@ -535,7 +532,6 @@ export function usePlanEditorVoice(args: {
   const start = useCallback(async () => {
     if (sessionRef.current || bridgeRef.current) return;
     showError(null);
-    setHasSpoken(false);
     setExpanded(true);
     setUserMinimized(false);
     userMinimizedRef.current = false;
@@ -562,8 +558,6 @@ export function usePlanEditorVoice(args: {
         onState: (s) => {
           agentStateRef.current = s;
           setAgentState(s);
-          if (s === "speaking") setHasSpoken(true);
-          else if (s === "connecting" || s === "idle") setHasSpoken(false);
           if (s === "error") {
             showError("Voice hit a problem. Try again.");
             showStatus(null, null, false);
@@ -647,7 +641,6 @@ export function usePlanEditorVoice(args: {
     expanded,
     userMinimized,
     agentState,
-    hasSpoken,
     bubbles,
     statusText,
     statusKind,

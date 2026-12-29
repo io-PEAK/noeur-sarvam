@@ -416,7 +416,6 @@ export default function EditDayPage() {
         expanded={voice.expanded}
         active={voice.active}
         agentState={voice.agentState}
-        hasSpoken={voice.hasSpoken}
         bubbles={voice.bubbles}
         statusText={voice.statusText}
         statusKind={voice.statusKind}

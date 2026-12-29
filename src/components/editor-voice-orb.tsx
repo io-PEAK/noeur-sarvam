@@ -23,8 +23,6 @@ export interface EditorVoiceOrbProps {
   expanded: boolean;
   active: boolean;
   agentState: string;
-  /** True once the agent has spoken in this session; "listening" before that reads as connecting. */
-  hasSpoken?: boolean;
   /** Recent agent outcomes, newest last, shown word by word in bubbles on the small orb. */
   bubbles?: VoiceBubble[];
   statusText: string | null;
@@ -112,13 +110,12 @@ const stateLabel = (
   agentState: string,
   statusText: string | null,
   statusKind: VoiceStatusKind | null,
-  hasSpoken: boolean,
 ): string => {
   if (statusText) return statusText;
   if (statusKind === "working") return "Editing your plan…";
   if (agentState === "speaking") return "Speaking…";
-  if (agentState === "listening") return hasSpoken ? "Listening…" : "Connecting…";
-  if (agentState === "connected") return hasSpoken ? "Ask me to edit…" : "Connecting…";
+  if (agentState === "listening") return "Listening…";
+  if (agentState === "connected") return "Ask me to edit…";
   if (agentState === "connecting") return "Connecting…";
   return "Tap to talk";
 };
@@ -238,7 +235,7 @@ export function EditorVoiceOrb(props: EditorVoiceOrbProps) {
   const exiting = reduce ? undefined : FadeOut.duration(140);
   const statusText = props.error ?? props.statusText;
   const statusKind: VoiceStatusKind | null = props.error ? "error" : props.statusKind;
-  const label = statusText ?? stateLabel(props.agentState, props.statusText, props.statusKind, Boolean(props.hasSpoken));
+  const label = statusText ?? stateLabel(props.agentState, props.statusText, props.statusKind);
 
   return (
     <View pointerEvents="box-none" style={styles.root}>

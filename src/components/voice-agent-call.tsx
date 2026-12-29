@@ -37,11 +37,11 @@ const orbStateFor = (state: string): GeneratingOrbState => {
   return "thinking";
 };
 
-const labelFor = (state: string, error: string | null, hasSpoken: boolean): string => {
+const labelFor = (state: string, error: string | null): string => {
   if (error) return error;
   if (state === "speaking") return "Speaking…";
-  if (state === "listening") return hasSpoken ? "Listening…" : "Connecting…";
-  if (state === "connected") return hasSpoken ? "Connected" : "Connecting…";
+  if (state === "listening") return "Listening…";
+  if (state === "connected") return "Connected";
   return "Connecting…";
 };
 
@@ -60,7 +60,6 @@ export function VoiceAgentCall(props: {
   const reduce = useReduceMotion();
   const winH = useWindowDimensions().height;
   const [state, setState] = useState("connecting");
-  const [hasSpoken, setHasSpoken] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lines, setLines] = useState<TranscriptLine[]>([]);
   const sessionRef = useRef<VoiceAgentSession | null>(null);
@@ -109,8 +108,6 @@ export function VoiceAgentCall(props: {
         onState: (next) => {
           if (cancelled) return;
           setState(next);
-          if (next === "speaking") setHasSpoken(true);
-          else if (next === "connecting" || next === "idle") setHasSpoken(false);
         },
         onTranscript: (role, content) => {
           if (cancelled) return;
@@ -180,11 +177,11 @@ export function VoiceAgentCall(props: {
           ]}
         >
           <Text style={[styles.title, { color: c.text }]}>Noeur Assistant</Text>
-          {!error && labelFor(state, error, hasSpoken) === "Connecting…" ? (
+          {!error && labelFor(state, error) === "Connecting…" ? (
             <ConnectingDots label="Connecting" style={[styles.status, { color: CALLING_GREEN }]} />
           ) : (
             <Text style={[styles.status, { color: error ? c.red : CALLING_GREEN }]}>
-              {labelFor(state, error, hasSpoken)}
+              {labelFor(state, error)}
             </Text>
           )}
           <Pressable
