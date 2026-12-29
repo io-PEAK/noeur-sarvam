@@ -524,6 +524,7 @@ export function usePlanEditorVoice(args: {
     setHasSpoken(false);
     setStatusText(null);
     setStatusKind(null);
+    setBubbles([]);
     setConfirmation(null);
     setExpanded(false);
     setUserMinimized(false);

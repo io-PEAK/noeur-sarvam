@@ -170,9 +170,9 @@ function VoiceStatusLine({
 
   useEffect(() => {
     if (!live || reduce) {
-      setDots(0);
+      const settle = setTimeout(() => setDots(0), 0);
       breathe.value = 0;
-      return;
+      return () => clearTimeout(settle);
     }
     breathe.value = withRepeat(
       withTiming(1, { duration: VOICE_TITLE_BREATHE_MS, easing: Easing.inOut(Easing.sin) }),
@@ -1110,13 +1110,12 @@ export function PromptInput({
       sweep.value = 0;
     }
   }, [active, reduce, glow, sweep, voiceActive]);
+  // Entering voice mode drops the keyboard; the effect above already fades glow and sweep.
   useEffect(() => {
     if (!voiceActive) return;
-    glow.value = 0;
-    sweep.value = 0;
     Keyboard.dismiss();
     inner.current?.blur();
-  }, [glow, sweep, voiceActive]);
+  }, [voiceActive]);
   const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
   const sweepStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: -box.w + sweep.value * 2 * box.w }],

@@ -69,7 +69,6 @@ import Animated, {
   FadeIn,
   FadeOut,
   Keyframe,
-  interpolateColor,
   FadeInDown,
   runOnJS,
   SlideInDown,
@@ -77,7 +76,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withRepeat,
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";

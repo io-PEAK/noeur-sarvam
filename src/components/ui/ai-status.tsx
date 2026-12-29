@@ -67,33 +67,6 @@ export function useReduceMotion() {
   return reduce;
 }
 
-function Metaballs({ color, animate }: { color: string; animate: boolean }) {
-  const t = useSharedValue(0);
-  useEffect(() => {
-    if (!animate) {
-      t.value = 0;
-      return;
-    }
-    // t: 0 = merged blob (resting), 1 = two droplets apart. withRepeat(reverse) oscillates between
-    // the initial value and the target, so rest must be 0 or the blobs never fully merge again.
-    t.value = withRepeat(withTiming(1, { duration: 620, easing: Easing.inOut(Easing.quad) }), -1, true);
-  }, [animate, t]);
-  // The neck is a scaled bar hidden inside the merged blob at rest: react-native-svg has no
-  // filters, so this stands in for a blur/contrast goo effect.
-  const a = useAnimatedStyle(() => ({ transform: [{ translateX: -3.5 * t.value }] }));
-  const b = useAnimatedStyle(() => ({ transform: [{ translateX: 3.5 * t.value }] }));
-  const neck = useAnimatedStyle(() => ({
-    width: 2 + 4 * t.value,
-    transform: [{ scaleY: 1 - 0.5 * t.value }],
-  }));
-  return (
-    <View style={styles.balls}>
-      <Animated.View style={[styles.neck, { backgroundColor: color }, neck]} />
-      <Animated.View style={[styles.ball, styles.ballA, { backgroundColor: color }, a]} />
-      <Animated.View style={[styles.ball, styles.ballB, { backgroundColor: color }, b]} />
-    </View>
-  );
-}
 
 function Pen({ color, animate }: { color: string; animate: boolean }) {
   const w = useSharedValue(0);

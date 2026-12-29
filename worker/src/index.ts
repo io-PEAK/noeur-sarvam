@@ -9,8 +9,6 @@
 import { bulbulLanguage, callSarvam105b, callSarvamPrism, callTokenFactory, coworkCreateSession, coworkSendMessage, dictateSarvam, extractDocumentSarvam, fetchVoiceAgentSignedUrl, speakSarvam, translateSarvam, transcribeSarvam } from "./sarvam";
 import { ACTION_TOOL_NAMES, REPORT_ITEMS_TOOL, TOOLS, TOOL_SYSTEM } from "./tools";
 import { bridgeCall, EditorBridgeDO, type DurableObjectNamespaceLike } from "./editor-bridge";
-
-export { EditorBridgeDO };
 import {
   proposalReply,
   pushAction,
@@ -21,6 +19,7 @@ import {
   type AgentAction,
 } from "../../src/lib/assistant-contract";
 
+export { EditorBridgeDO };
 export { shapeAction, shapeAnswer, stripLogIds };
 
 export interface Env {
